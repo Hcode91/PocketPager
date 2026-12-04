@@ -140,6 +140,32 @@ IRQ 1. The OS key table (found by searching the image for `'Q',0,'W',0`) is
 64 words indexed by `row << 3 | col`. Key codes follow the SDK's Rim.h; the
 trackwheel click is the matrix key with code 0xFFFF (row 0, column 7).
 
+## 850/950 LCD (132×65)
+
+SED1565-type page controller on the same ports (0x380 command, 0x382 data):
+`B0+p` page (9 pages, page 8 is the 65th row), `1x`/`0x` column high/low
+nibble, `40+n` start line, `81 n` contrast, `A0/A1` segment direction (the
+panel is mounted mirrored), `AF/AE` on/off. Data bytes are 8 vertical pixels,
+LSB at the top, and the column auto-increments. Reads from 0x382 return the
+previous latch (the first read after setting the address is a dummy); the
+OS writes 55 AA F0 0F and reads them back to detect the display.
+
+## OS image sizes and boot ROM loader
+
+* 850/950/957 OS images are 256 KB at 0x03FB0000; the 857's is 320 KB at
+  0x03FA0000. Both end at 0x03FF0000.
+* The 957/857 OS answers Programmer's handshake by jumping to a loader in
+  flash; the 850/950 OS reboots instead (fatal code 0x02017F04, port 0x92)
+  and the boot ROM's loader takes the connection. With no OS in flash the
+  boot ROM waits in its loader too.
+* Programmer only takes an unscrambled OS image over this loader, and the
+  OS must be loaded on its own before any apps.
+
+## Status (milestone 4)
+
+All four models boot RIM's 2.7 software with apps and games installed via
+Programmer.
+
 ## Status (milestone 3)
 
 The 957 boots to the home screen with the system apps and 12 games

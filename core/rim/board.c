@@ -23,8 +23,10 @@
 
 #define MEM_SIZE   0x4000000u
 #define ADDR_MASK  0x3FFFFFFu
-#define OS_BASE    0x03FB0000u
-#define OS_SIZE    0x40000u
+#define OS_END     0x03FF0000u   /* OS images end where the boot block starts */
+#define OS_MAX     0x50000u     /* 256 KB (850/950/957) or 320 KB (857) */
+#define OS_SIZE    (b->os_size)
+#define OS_BASE    (OS_END - b->os_size)
 #define FLASH_BASE 0x03C00000u
 #define FLASH_SIZE 0x00400000u
 /* Second chip: AMD-command-set flash holding the file system. */
@@ -45,6 +47,7 @@ typedef struct {
 	uint8_t ier, lcr, mcr, scr, dll, dlm, rbr, msr, msr_delta;
 	int rbr_full, thre_pending, tx_busy, irq_level;
 	uint32_t hs_window;
+	int hs_pending;               /* COM2 saw Programmer's handshake, not yet served */
 	uint64_t next_rx, tx_done;
 	uint8_t rx[UART_FIFO];
 	int rh, rt;
@@ -65,7 +68,8 @@ struct PPBoard {
 	int model;
 	int lcd_w, lcd_h;
 
-	uint8_t os[OS_SIZE];
+	uint8_t os[OS_MAX];
+	uint32_t os_size;
 
 	/* Generic register file for expanded I/O space, so reads return
 	 * what was last written for registers we don't model yet. */
@@ -117,6 +121,10 @@ struct PPBoard {
 	int lcd_row, lcd_col, lcd_argc;
 	uint8_t lcd_args[4];
 	uint8_t lcd_contrast;
+	/* 850/950: SED1565-type page controller, 132 columns x 9 pages (65 rows) */
+	uint8_t pg_ram[9][132];
+	int pg_page, pg_col, pg_adc, pg_start, pg_expect;
+	uint8_t pg_latch;                 /* reads return the previous latch (dummy read) */
 	int lcd_on, lcd_dirty;
 
 	/* MC146818-compatible RTC at ports 0x70/0x71 */
@@ -285,8 +293,10 @@ static void uart_tick(PPBoard *b)
 		if (!u->rbr_full && u->rh != u->rt && b->instr >= u->next_rx) {
 			u->rbr = u->rx[u->rt];
 			u->hs_window = (u->hs_window << 8) | u->rbr;
-			if (n == 1 && u->hs_window == 0x0EAA0FF0u)
+			if (n == 1 && u->hs_window == 0x0EAA0FF0u) {
 				place_loader_stub(b);   /* the OS may have reused that flash */
+				u->hs_pending = 1;
+			}
 			u->rt = (u->rt + 1) % UART_FIFO;
 			u->rbr_full = 1;
 			u->next_rx = b->instr + uart_byte_instr(u);
@@ -613,10 +623,52 @@ static int kb_set_code(PPBoard *b, uint16_t code, int down)
 
 /* ------------------------------------------------------------ LCD */
 
+static void pg_command(PPBoard *b, uint8_t c)
+{
+	if (b->pg_expect) {               /* second byte of a two-byte command */
+		b->pg_expect = 0;
+		if (c < 0x40) { b->lcd_contrast = c; return; }
+	}
+	if ((c & 0xF0) == 0xB0) { b->pg_page = c & 0x0F; return; }
+	if ((c & 0xF0) == 0x10) { b->pg_col = (b->pg_col & 0x0F) | (c & 0x0F) << 4; return; }
+	if ((c & 0xF0) == 0x00) { b->pg_col = (b->pg_col & 0xF0) | (c & 0x0F); return; }
+	if ((c & 0xC0) == 0x40) { b->pg_start = c & 0x3F; b->lcd_dirty = 1; return; }
+	switch (c) {
+	case 0x81: b->pg_expect = 1; break;                 /* contrast follows */
+	case 0xA0: b->pg_adc = 0; b->lcd_dirty = 1; break;
+	case 0xA1: b->pg_adc = 1; b->lcd_dirty = 1; break;
+	case 0xAF: b->lcd_on = 1; b->lcd_dirty = 1; break;
+	case 0xAE: b->lcd_on = 0; b->lcd_dirty = 1; break;
+	case 0xE2: b->pg_page = 0; b->pg_col = 0; b->pg_start = 0; break;
+	}
+}
+
+static void pg_data(PPBoard *b, uint8_t v)
+{
+	if (b->pg_page < 9 && b->pg_col < 132) {
+		uint8_t *p = &b->pg_ram[b->pg_page][b->pg_col];
+		if (*p != v) { *p = v; b->lcd_dirty = 1; }
+	}
+	if (b->pg_col < 131) b->pg_col++;
+}
+
+static uint8_t pg_read(PPBoard *b)
+{
+	uint8_t v = b->pg_latch;
+	b->pg_latch = (b->pg_page < 9 && b->pg_col < 132) ? b->pg_ram[b->pg_page][b->pg_col] : 0;
+	if (b->pg_col < 131) b->pg_col++;
+	return v;
+}
+
 static void lcd_command(PPBoard *b, uint8_t c)
 {
 	static int lg = -1;
 	if (lg < 0) lg = getenv("PP_LCDLOG") != NULL;
+	if (b->lcd_w == 132) {
+		if (lg) pp_log("lcd cmd %02x", c);
+		pg_command(b, c);
+		return;
+	}
 	if (lg && c != 0x5C && c != 0xBE) pp_log("lcd cmd %02x", c);
 	b->lcd_cmd = c;
 	b->lcd_argc = 0;
@@ -631,6 +683,7 @@ static void lcd_command(PPBoard *b, uint8_t c)
 
 static void lcd_data(PPBoard *b, uint8_t v)
 {
+	if (b->lcd_w == 132) { pg_data(b, v); return; }
 	static int lg = -1;
 	if (lg < 0) lg = getenv("PP_LCDLOG") != NULL;
 	if (lg && v) pp_log("lcd data %02x cmd %02x row %d col %d", v, b->lcd_cmd, b->lcd_row, b->lcd_col);
@@ -671,6 +724,7 @@ static uint8_t io_read8(void *o, int port)
 	case 0x70: return b->rtc_idx;
 	case 0x71: return rtc_read(b);
 	case 0x380: return 0x62;                /* LCD controller status/ID; bit 7 = busy */
+	case 0x382: return b->lcd_w == 132 ? pg_read(b) : 0;
 	case 0xFC30: return b->kb_colsel;
 	case 0xFC34: return kb_read_rows(b);
 	case 0xF863: return (b->ioreg[0xF863] & ~5) | b->dsp_pwdack |
@@ -1428,6 +1482,22 @@ static void ldr_process(PPBoard *b)
 static void ldr_tick(PPBoard *b)
 {
 	UART *u = &b->uart[1];
+	if (b->ldr_active == 3) {
+		/* Boot ROM with no OS in flash: wait for Programmer's handshake. */
+		while (u->rh != u->rt) {
+			u->hs_window = (u->hs_window << 8) | u->rx[u->rt];
+			u->rt = (u->rt + 1) % UART_FIFO;
+			if (u->hs_window == 0x0EAA0FF0u) {
+				pp_log("loader: boot ROM loader connected (no OS in flash)");
+				b->ldr_active = 1;
+				b->ldr_len = 0;
+				b->ldr_step = LS_IDLE;
+				ldr_tx1(b, 0x06);
+				break;
+			}
+		}
+		if (b->ldr_active == 3) return;
+	}
 	while (u->rh != u->rt && b->ldr_len < (int)sizeof(b->ldr_buf)) {
 		uint8_t c = u->rx[u->rt];
 		u->rt = (u->rt + 1) % UART_FIFO;
@@ -1445,6 +1515,7 @@ static void ldr_check_entry(PPBoard *b)
 	cpui386_get_state(b->cpu, &st);
 	if ((st.ip & 0xFFFF) >= 0xFFF4 && (st.ip & 0xFFFF) <= 0xFFF7) {
 		pp_log("loader: OS handed over to the serial loader");
+		b->uart[1].hs_pending = 0;
 		b->ldr_active = 1;
 		b->ldr_len = 0;
 		b->ldr_step = LS_IDLE;
@@ -1455,8 +1526,9 @@ static void ldr_check_entry(PPBoard *b)
 
 /* ------------------------------------------------------------ board */
 
-static int detect_model(const uint8_t *os)
+static int detect_model(PPBoard *b)
 {
+	const uint8_t *os = b->os;
 	const char *s957 = "Handheld for Mobitex";
 	const char *s857 = "Handheld for DataTAC";
 	int has957 = 0, has857 = 0, hasdt = 0;
@@ -1478,14 +1550,16 @@ PPBoard *pp_board_new(const uint8_t *img, size_t len, char *err, size_t errlen)
 	if (pp_is_scrambled(img, len)) {
 		uint8_t *tmp = malloc(len);
 		long n = pp_descramble(img, len, tmp);
-		if (n != OS_SIZE) {
+		if (n != 0x40000 && n != 0x50000) {
 			free(tmp); free(b);
 			snprintf(err, errlen, "could not descramble OS image");
 			return NULL;
 		}
+		b->os_size = n;
 		memcpy(b->os, tmp, OS_SIZE);
 		free(tmp);
-	} else if (len == OS_SIZE && img[0] == 0xFA) {
+	} else if ((len == 0x40000 || len == 0x50000) && img[0] == 0xFA) {
+		b->os_size = len;
 		memcpy(b->os, img, OS_SIZE);
 	} else {
 		free(b);
@@ -1496,7 +1570,7 @@ PPBoard *pp_board_new(const uint8_t *img, size_t len, char *err, size_t errlen)
 	b->mem = malloc(MEM_SIZE);
 	if (!b->mem) { free(b); snprintf(err, errlen, "out of memory"); return NULL; }
 
-	b->model = detect_model(b->os);
+	b->model = detect_model(b);
 	if (b->model == PP_MODEL_957 || b->model == PP_MODEL_857) {
 		b->lcd_w = 160; b->lcd_h = 160;
 	} else {
@@ -1582,6 +1656,9 @@ void pp_board_reset(PPBoard *b)
 	b->ldr_active = 0;
 	b->ldr_len = 0;
 	b->ldr_step = 0;
+	/* 850/950: the OS answers Programmer's handshake by rebooting, and the
+	 * boot ROM's loader then takes the connection. */
+	int rom_loader = b->uart[1].hs_pending;
 	memset(b->kb_rows, 0, sizeof b->kb_rows);
 	b->kb_colsel = 0; b->kb_ctl = 0; b->kb_detect_fired = 0;
 	b->wheel_pending = 0; b->wheel_phase = 0;
@@ -1612,6 +1689,8 @@ void pp_board_reset(PPBoard *b)
 		u->dll = 1;
 	}
 	memset(b->lcd_ram, 0, sizeof(b->lcd_ram));
+	memset(b->pg_ram, 0, sizeof(b->pg_ram));
+	b->pg_page = b->pg_col = b->pg_adc = b->pg_start = b->pg_expect = 0;
 	b->lcd_on = 0; b->lcd_row = 0; b->lcd_col = 0; b->lcd_dirty = 1;
 
 	/* RTC starts at the host's local time */
@@ -1624,6 +1703,14 @@ void pp_board_reset(PPBoard *b)
 	b->rtc[0x0A] = 0x26;
 	b->rtc[0x0B] = 0x02;
 
+	/* Fresh interrupt controller and timers: the OS expects power-on state
+	 * when it boots again (e.g. after Programmer reboots the device). */
+	free(b->pic);
+	free(b->pit);
+	b->pic = i8259_init(raise_irq, b->cpu);
+	b->cb->pic = b->pic;
+	b->pit = i8254_init(0, b->pic, set_irq);
+
 	cpui386_reset(b->cpu);
 	/* State left by the boot ROM: flat real mode, CS at the OS image. */
 	const uint32_t rm16 = 0x93 << 8;     /* present, data/code r/w, 16-bit */
@@ -1634,6 +1721,16 @@ void pp_board_reset(PPBoard *b)
 	cpui386_set_seg(b->cpu, SEG_GS, 0, 0, 0xFFFFFFFF, rm16);
 	cpui386_set_seg(b->cpu, SEG_SS, 0, 0, 0xFFFFFFFF, rm16);
 	cpui386_set_ip(b->cpu, 0);
+
+	/* No OS image in flash (e.g. after Programmer's WIPE -A): the boot ROM
+	 * stays in its serial loader. */
+	if (b->mem[OS_BASE] == 0xFF && b->mem[OS_BASE + 1] == 0xFF) {
+		pp_log("boot ROM: no OS in flash, waiting for Programmer");
+		b->ldr_active = 3;
+	} else if (rom_loader) {
+		pp_log("boot ROM: handshake seen before reset, entering loader");
+		b->ldr_active = 3;
+	}
 }
 
 void pp_board_free(PPBoard *b)
@@ -1663,6 +1760,7 @@ void pp_board_run(PPBoard *b, uint32_t us)
 			ldr_tick(b);
 			if (b->ldr_active == 2) {
 				pp_board_reset(b);
+				break;          /* instruction count restarted: end this slice */
 			}
 			continue;
 		}
@@ -1690,6 +1788,7 @@ void pp_board_run(PPBoard *b, uint32_t us)
 		if (b->reset_pending) {
 			b->reset_pending = 0;
 			pp_board_reset(b);
+			break;              /* instruction count restarted: end this slice */
 		}
 		int chunk = 256;
 		cpui386_step(b->cpu, chunk);
@@ -1717,7 +1816,13 @@ int pp_lcd_render(PPBoard *b, uint32_t *argb)
 			int bit = 0;
 			/* The controller is page-addressed: each "row" the OS sends is
 			 * a screen column, each byte 8 pixels down (bit 0 on top). */
-			if (b->lcd_on && y < 160 && x < 160)
+			if (b->lcd_w == 132) {
+				if (b->lcd_on) {
+					int row = (y + b->pg_start) % 65;
+					int col = b->pg_adc ? x : 131 - x;   /* panel is mounted mirrored */
+					bit = (b->pg_ram[row >> 3][col] >> (row & 7)) & 1;
+				}
+			} else if (b->lcd_on && y < 160 && x < 160)
 				bit = (b->lcd_ram[x * 20 + (y >> 3)] >> (y & 7)) & 1;
 			argb[y * b->lcd_w + x] = bit ? on : off;
 		}
@@ -1773,4 +1878,5 @@ int pp_board_set_flash(PPBoard *b, const uint8_t *in, size_t len)
 }
 
 int pp_board_flash_dirty(PPBoard *b) { return b->fl_dirty; }
+int pp_board_in_loader(PPBoard *b) { return b->ldr_active != 0; }
 uint8_t *pp_board_mem(PPBoard *b) { return b->mem; }

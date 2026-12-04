@@ -23,6 +23,8 @@ void pp_board_factory(PPBoard *b);
 #define PP_FLASH_IMAGE_SIZE 0x800000
 void pp_board_get_flash(PPBoard *b, uint8_t *out);
 int pp_board_set_flash(PPBoard *b, const uint8_t *in, size_t len);
+/* Nonzero while the serial loader (Programmer link) is active. */
+int pp_board_in_loader(PPBoard *b);
 int pp_board_flash_dirty(PPBoard *b);
 
 /* Run roughly `us` microseconds of emulated time. */

@@ -183,8 +183,8 @@ class MainActivity : Activity() {
     }
 
     private fun showWelcome() {
-        statusView.text = "Tap \"Load OS\" and choose a RIM OS image (Pager957.bin, Pager950.bin, Pager857.bin or Pager850.bin). " +
-            "Then use \"Load Flash\" to import an 8 MB flash image with apps and games installed."
+        statusView.text = "Tap \"Load Flash\" and choose a PocketPager flash image (850, 857, 950 or 957) with the OS and apps installed, " +
+            "or \"Load OS\" for a bare RIM OS image (PagerXXX.bin)."
     }
 
     private fun pick(req: Int) {
@@ -197,13 +197,7 @@ class MainActivity : Activity() {
 
     private fun pickOs() = pick(REQ_OS)
 
-    private fun pickFlash() {
-        if (emulator == null) {
-            Toast.makeText(this, "Load an OS image first", Toast.LENGTH_LONG).show()
-            return
-        }
-        pick(REQ_FLASH)
-    }
+    private fun pickFlash() = pick(REQ_FLASH)
 
     private fun saveFlash() {
         val data = emulator?.dirtyFlash() ?: return
@@ -216,19 +210,37 @@ class MainActivity : Activity() {
         }
     }
 
+    /**
+     * A flash image made by Programmer already contains the OS it was made
+     * with, so the emulator is rebuilt around that OS.
+     */
+    private fun osFromFlash(flash: ByteArray): ByteArray? {
+        // Flash image starts at 0x03C00000; OS images end at 0x03FF0000.
+        val end = 0x3F0000
+        for (size in intArrayOf(0x50000, 0x40000)) {
+            val start = end - size
+            if ((flash[start].toInt() and 0xFF) == 0xFA && (flash[start + 1].toInt() and 0xFF) == 0xBA)
+                return flash.copyOfRange(start, end)
+        }
+        return null
+    }
+
     private fun importFlash(bytes: ByteArray) {
-        val emu = emulator ?: return
         if (bytes.size != Native.FLASH_SIZE) {
             Toast.makeText(this, "Not a PocketPager flash image (must be exactly 8 MB)",
                 Toast.LENGTH_LONG).show()
             return
         }
-        emu.stop()
-        if (emu.loadFlash(bytes)) {
-            flashFile.writeBytes(bytes)
-            Toast.makeText(this, "Flash loaded", Toast.LENGTH_SHORT).show()
+        val os = osFromFlash(bytes)
+        if (os == null) {
+            Toast.makeText(this, "No OS found in this flash image", Toast.LENGTH_LONG).show()
+            return
         }
-        emu.start()
+        flashFile.writeBytes(bytes)
+        if (startEmulator(os)) {
+            osFile.writeBytes(os)
+            Toast.makeText(this, "Loaded ${emulator?.modelName} flash", Toast.LENGTH_SHORT).show()
+        }
     }
 
     @Deprecated("Deprecated in Java")

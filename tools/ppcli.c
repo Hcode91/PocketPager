@@ -9,6 +9,7 @@
 #include <fcntl.h>
 #include <unistd.h>
 #include <termios.h>
+#include <poll.h>
 #include <time.h>
 #include <errno.h>
 #include "../core/rim/board.h"
@@ -70,6 +71,14 @@ static void run_serial(PPBoard *b, int ms)
 		pp_board_run(b, 2000);
 		emu += 2000;
 		if (pp_board_stopped(b)) break;
+		if (pp_board_in_loader(b)) {
+			/* The loader needs no real-time pacing: answer as soon as the host
+			 * sends something, which makes app loading far faster. */
+			struct pollfd pf = { g_pty, POLLIN, 0 };
+			poll(&pf, 1, 1);
+			start = now_us() - emu;
+			continue;
+		}
 		long long ahead = emu - (now_us() - start);
 		if (ahead > 0) usleep(ahead);
 	}
@@ -168,9 +177,16 @@ int main(int argc, char **argv)
 	}
 	char st[256];
 	int inject = getenv("PP_INJECT_HS") ? atoi(getenv("PP_INJECT_HS")) : -1;
+	int inject2 = getenv("PP_INJECT_HS2") ? atoi(getenv("PP_INJECT_HS2")) : -1;
+	int reset_at = getenv("PP_RESET_AT") ? atoi(getenv("PP_RESET_AT")) : -1;
 	for (int t = 0; t < ms; t += 100) {
 		scripted_events(b, t);
-		if (t == inject) {
+		if (t == reset_at) { pp_board_reset(b); printf("board reset\n"); }
+		if (getenv("PP_HS_SPAM") && t >= atoi(getenv("PP_HS_SPAM")) && pp_serial_rx_space(b, 1) > 64) {
+			static const unsigned char hs4[] = { 0x0E, 0xAA, 0x0F, 0xF0, 0x0E, 0xAA, 0x0F, 0xF0 };
+			pp_serial_rx(b, 1, hs4, 8);
+		}
+		if (t == inject || t == inject2) {
 			static const unsigned char hs[] = { 0x0E, 0xAA, 0x0F, 0xF0 };
 			pp_serial_rx(b, 1, hs, 4);
 			printf("injected loader handshake\n");

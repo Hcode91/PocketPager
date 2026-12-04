@@ -4,9 +4,11 @@ An Android emulator for the RIM 850, 857, 950 and 957 two-way pagers
 (Intel 386EX based, OS 2.x). It emulates the hardware and boots the real
 OS image.
 
-**Status: games run.** On the 957, the OS boots to the home screen, the
-real RIM Programmer can install apps over the emulated cradle port, and
-games such as RimVaders launch and play with the keyboard and trackwheel.
+**Status: all four models run.** The 850, 857, 950 and 957 boot RIM's
+official 2.7 handheld software to the home screen (Messages, Address Book,
+Calendar, Calculator, MemoPad, ...), the real RIM Programmer installs apps
+over the emulated cradle port, and games such as RimVaders and BlackDice
+play with the keyboard and trackwheel.
 See [docs/HARDWARE.md](docs/HARDWARE.md).
 
 ## Using it
@@ -15,8 +17,9 @@ See [docs/HARDWARE.md](docs/HARDWARE.md).
 2. Tap **Load OS** and choose an OS image: `Pager957.bin`, `Pager950.bin`,
    `Pager857.bin` or `Pager850.bin` (from RIM's handheld SDK 2.x). The app
    descrambles it itself.
-3. Tap **Load Flash** and choose an 8 MB PocketPager flash image with apps
-   installed (made with `ppcli` + Programmer.exe, see below). The flash is
+3. Or tap **Load Flash** and choose an 8 MB PocketPager flash image with the
+   OS and apps installed (made with `ppcli` + Programmer.exe, see below). The
+   OS is taken from the image, so no separate OS file is needed. The flash is
    saved automatically, so this survives restarting the app. Loading a new
    OS starts over from an empty device.
 4. Controls: ▲/▼ roll the trackwheel, **Click** presses it, **ESC** goes
@@ -27,8 +30,23 @@ See [docs/HARDWARE.md](docs/HARDWARE.md).
 
 Run `ppcli` with `PP_SERIAL=1 PP_PTYLINK=/tmp/pp_com PP_SAVEFLASH=flash.bin`,
 point Wine's COM1 at `/tmp/pp_com`, and load apps with RIM's
-`Programmer.exe` (e.g. `programmer load -p1 app.dll ...`). Stop `ppcli`
-with Ctrl+C and the flash is saved.
+`Programmer.exe`. Stop `ppcli` with Ctrl+C and the flash is saved. In
+serial mode the emulator answers the loader without real-time delays, so a
+full install takes a few minutes. For RIM's full 2.7 software (from the
+"RIM 850/857/950/957 Wireless Handheld Software v2.7" installer) the
+sequence is:
+
+```
+programmer wipe -a
+programmer alloc -e -a *+16 -t 1        (more room for apps, one thunk sector)
+programmer load Pager957.bin            (descrambled OS; it must be loaded alone)
+programmer load UI32.dll { Address.dll ... transport_MDP.dll } { calendar.dll calculator.dll MemoPad.dll }
+programmer load { games... }
+```
+
+The 85x (DataTAC) and 95x (Mobitex) models use different builds of every
+app. The browser and attachment viewer don't fit in 512 KB of RAM alongside
+everything else.
 
 No RIM firmware or software is included in this repository.
 
