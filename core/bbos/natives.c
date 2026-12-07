@@ -684,7 +684,25 @@ NativeFn natives_lookup(BBVM *vm, BBRoutine *r) {
 /* Java methods the emulator replaces (high level hooks) */
 NAT(hook_nop) { UNUSED; return NAT_OK; }
 NAT(hook_ioerror) { UNUSED; vm_throw(vm, t, "java.io.IOException", "no radio"); return NAT_THROWN; }
+/* Keypad.map(key, status): the device gets this from the input method's key
+ * layout, which apps here never get. Do the Bold's QWERTY by hand: Shift
+ * gives capitals, Alt the number and symbol layer. */
+NAT(hook_kp_map) {
+    UNUSED;
+    /* a..z with Alt on BlackBerry QWERTY keyboards */
+    static const char layer[27] = "*!9526/:-;'\",.+@#34(_?18)7";
+    int key = (int)a[0], st = (int)a[1];
+    int alt = st & 0x05, shift = st & 0x12;
+    int lower = key >= 'A' && key <= 'Z' ? key + 32 : key;
+    if (alt && lower >= 'a' && lower <= 'z') key = layer[lower - 'a'];
+    else if (shift && key >= 'a' && key <= 'z') key -= 32;
+    ret[0] = (uint32_t)key;
+    if (getenv("BBKPLOG")) vm_log(vm, "Keypad.map(%d, %x) -> %d", (int)a[0], st, key);
+    return NAT_OK;
+}
+
 static const NatEnt kHooks[] = {
+    { "net.rim.device.api.ui.Keypad.map(II)", hook_kp_map },
     /* At the end of start-up the application manager wakes everyone still
      * waiting for a singleton so they fail fast. Services here take longer
      * to come up than on the device, so let them keep waiting instead. */
@@ -699,7 +717,10 @@ NativeFn natives_hook(BBVM *vm, BBRoutine *r) {
     if (!r->cls || !r->name || !*r->name) return NULL;
     char nm[512];
     snprintf(nm, sizeof nm, "%s.%s", r->cls->full, r->name);
-    for (const NatEnt *e = kHooks; e->name; e++) if (!strcmp(e->name, nm)) { (void)vm; return e->fn; }
+    char sig[384], full[900];
+    vm_sig(vm, r->mod, r->proto, !r->isStatic, sig, sizeof sig);
+    snprintf(full, sizeof full, "%s(%s)", nm, sig);
+    for (const NatEnt *e = kHooks; e->name; e++) if (!strcmp(e->name, nm) || !strcmp(e->name, full)) return e->fn;
     return NULL;
 }
 

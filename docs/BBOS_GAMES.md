@@ -4,9 +4,9 @@ Results from booting the Bold 9000 (OS 5.0) headlessly with each game, pressing 
 Many games come in several builds; the best result is listed. "Starts" means the game reached its title screen or menu in the test; it does not
 promise every level plays right.
 
-* Starts: 63
-* Partly: 23
-* Not yet: 51
+* Starts: 70
+* Partly: 14
+* Not yet: 52
 
 | Game | Result | Build that worked (under "BlackBerry OS/Games") |
 |---|---|---|
@@ -19,11 +19,11 @@ promise every level plays right.
 | Age of Empires 3 | Not yet (VM stops: vtable index -1 out of range for java.lang.StringBuffer (33)) |  |
 | Age-of-Empires 2 | Not yet (VM stops: vtable index -1 out of range for java.lang.StringBuffer (33)) |  |
 | Age-of-Heroes-V-Warriors-Way | Not yet |  |
-| AirCraft | Partly: one still screen |  |
+| AirCraft | Partly: menu shows but ignores keys |  |
 | angelsword | Starts: reaches its title screen or menu | angelsword/angelsword_blackberry |
 | Angry Hunter | Starts: reaches its title screen or menu | Angry Hunter/AngryHunter/AngryHunter |
 | AngryFarm 1.0.86 | Not yet |  |
-| Arkad | Partly: one still screen |  |
+| Arkad | Partly: menu shows but ignores keys |  |
 | Arkanoid DX | Not yet |  |
 | Arkanoid Evolution | Partly: one still screen |  |
 | Art of War 2 | Partly: shows its splash screen | Art of War 2/ArtOfWar2_899697/ArtOfWar2_Blackberry_480x360_enArchimobi |
@@ -44,8 +44,8 @@ promise every level plays right.
 | BombSweeper | Starts: reaches its title screen or menu | BombSweeper |
 | Bugs Traffic | Starts: reaches its title screen or menu | Bugs Traffic/Bugs Traffic |
 | Call of Duty - MW - Force Recon (Bold) | Not yet |  |
-| Call-of-Duty-5-Wo #1 | Partly: shows its splash screen | Call-of-Duty-5-Wo_#1/callofduty5_9000 |
-| com uken forcesofwar blackberry | Partly: one still screen |  |
+| Call-of-Duty-5-Wo #1 | Starts: reaches its title screen or menu (slow to load) | Call-of-Duty-5-Wo_#1 |
+| com uken forcesofwar blackberry | Not yet (online game: needs a network connection) |  |
 | Contra4 BB 320x240 | Not yet |  |
 | CrashNBurn | Not yet |  |
 | crazy-penguin | Partly: shows its splash screen | crazy-penguin/CrazyPenguin |
@@ -54,23 +54,23 @@ promise every level plays right.
 | Delta Force | Starts: reaches its title screen or menu | Delta Force/Delta Force/Delta Force |
 | Diamond Islands | Starts: reaches its title screen or menu | Diamond Islands |
 | Diamond Twister 2 | Starts: reaches its title screen or menu | Diamond Twister 2/Diamond_Twister_2/Diamond_Twister_2 |
-| Diner Dash 2 [Bold] | Partly: shows its splash screen | Diner Dash 2 [Bold]/Diner Dash 2-Bold |
-| Dinner 2 | Partly: shows its splash screen | Dinner 2 |
-| Dinner Dash | Partly: shows its splash screen | Dinner Dash/Diner Dash 2-Bold |
+| Diner Dash 2 [Bold] | Starts: reaches its title screen or menu (slow to load) | Diner Dash 2 [Bold] |
+| Dinner 2 | Starts: reaches its title screen or menu (slow to load) | Dinner 2 |
+| Dinner Dash | Starts: reaches its title screen or menu (slow to load) | Dinner Dash |
 | Dog Plumber | Starts: reaches its title screen or menu | Dog Plumber/Dog Plumber/Dog Plumber |
-| DoodleFit | Partly: shows its splash screen | DoodleFit |
+| DoodleFit | Starts: reaches its title screen or menu (slow to load) | DoodleFit |
 | Dots 1.2 | Not yet |  |
 | Dragon Mania | Starts: reaches its title screen or menu | Dragon Mania/Dragon Mania/Dragon Mania |
 | Egg Toss | Not yet |  |
 | FIFA-Street-3 4 | Partly: one still screen |  |
-| fifa14 | Partly: one still screen |  |
+| fifa14 | Partly: menu shows but ignores keys |  |
 | Fish Rumble | Starts: reaches its title screen or menu | Fish Rumble/Fish Rumble |
 | Flap Bird | Not yet |  |
 | football 81 | Starts: reaches its title screen or menu | football_81 |
 | FruitNinja2 Full Qwerty | Starts: reaches its title screen or menu | FruitNinja2_Full_Qwerty |
 | Galazer Deluxe [BlackBerry Bold 9900] | Not yet |  |
-| GazilaTaxi | Partly: one still screen |  |
-| Ghost Force | Partly: one still screen |  |
+| GazilaTaxi | Partly: menu shows but ignores keys |  |
+| Ghost Force | Partly: menu shows but ignores keys |  |
 | Hero of Sparta Bb87 | Partly: one still screen |  |
 | Inca-Code | Starts: reaches its title screen or menu | Inca-Code/IncaCode |
 | Jet Pack Rider | Not yet |  |
@@ -83,7 +83,7 @@ promise every level plays right.
 | Metal Slug 83 87 88 | Not yet |  |
 | Millionaire09 | Starts: reaches its title screen or menu | Millionaire09 |
 | Milllionaire | Starts: reaches its title screen or menu | Milllionaire |
-| mouse Hunter ON STEROIDS | Partly: one still screen |  |
+| mouse Hunter ON STEROIDS | Not yet (needs OpenGL ES 3D graphics) |  |
 | N.O.V.A | Starts: reaches its title screen or menu | N.O.V.A_ |
 | N.O.V.A. 3 | Starts: reaches its title screen or menu | N.O.V.A. 3/N.O.V.A 3/N.O.V.A 3 |
 | Need for Speed Shift (9700) | Not yet |  |
@@ -96,7 +96,7 @@ promise every level plays right.
 | pangolin | Starts: reaches its title screen or menu | pangolin/BlackPangolin_4.1 |
 | Pinball | Starts: reaches its title screen or menu | Pinball |
 | Pipyakas 838887 4.2 | Not yet |  |
-| Pirates 203 | Partly: shows its splash screen | Pirates_203/Pirates 3 |
+| Pirates 203 | Starts: reaches its title screen or menu (slow to load) | Pirates_203 |
 | PlantsvsZombies | Starts: reaches its title screen or menu | PlantsvsZombies |
 | platinumsudoku 838788 | Not yet |  |
 | Pokemon Yellow | Starts: reaches its title screen or menu | Pokemon Yellow |
@@ -129,7 +129,7 @@ promise every level plays right.
 | Tetris (BB9000) | Not yet |  |
 | Tetris Blockout (90xx) | Not yet |  |
 | Tetris Blockout 90xx | Not yet |  |
-| Tetris2520POP | Partly: shows its splash screen | Tetris2520POP |
+| Tetris2520POP | Starts: reaches its title screen or menu (slow to load) | Tetris2520POP |
 | TetrisRevolution | Starts: reaches its title screen or menu | TetrisRevolution |
 | Texas Hold'Em King 2 [480x360] | Starts: reaches its title screen or menu | Texas Hold'Em King 2 [480x360] |
 | The Sim 3 | Not yet |  |
@@ -138,7 +138,7 @@ promise every level plays right.
 | tictactoe | Starts: reaches its title screen or menu | tictactoe/tictactoe |
 | tintin | Starts: reaches its title screen or menu | tintin |
 | Tom Clancys 838788 | Not yet |  |
-| TombRaiderUnderworld 83878588 | Partly: one still screen |  |
+| TombRaiderUnderworld 83878588 | Partly: menu shows but ignores keys |  |
 | Tony Hawk Project 8 | Starts: reaches its title screen or menu | Tony Hawk Project 8/Tony Hawk Project 8 |
 | Total Conquest | Starts: reaches its title screen or menu | Total Conquest/Total Conquest/Total Conquest |
 | Tower Bloxx | Not yet |  |
