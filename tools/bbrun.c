@@ -43,14 +43,24 @@ static void save_screen(const char *out) {
 enum { DEV_KEYPAD = 2, DEV_NAV = 27, KEY_DOWN = 513, KEY_REPEAT = 514, KEY_UP = 515, KEY_CHAR = 32768,
        NAV_MOVE = 6913, NAV_CLICK = 6914, NAV_UNCLICK = 6915 };
 static int uptime_ms(void) { return (int)(virt_now(NULL) - g_epoch); }
+static void post_nav(BBVM *vm, int ev, int dx, int dy) {
+    nat_post_message(vm, DEV_NAV, ev, (-(dy << 16)) | (dx & 0xffff), 0x20000000, uptime_ms(), 0, 0);
+}
+/* A key is held for a while, like a finger would: games that poll key state
+ * once per frame miss a press released at the same instant. */
+static int g_heldKey = -1, g_heldLeft;
+static void release_key(BBVM *vm) {
+    if (g_heldKey < 0) return;
+    if (g_heldKey == 0x10000) post_nav(vm, NAV_UNCLICK, 0, 0);
+    else nat_post_message(vm, DEV_KEYPAD, KEY_UP, g_heldKey, g_heldKey << 16, uptime_ms(), 0, 0);
+    g_heldKey = -1;
+}
 static void post_key(BBVM *vm, int ch) {
+    release_key(vm);
     int kc = ch << 16;
     nat_post_message(vm, DEV_KEYPAD, KEY_DOWN, ch, kc, uptime_ms(), 0, 0);
     nat_post_message(vm, DEV_KEYPAD, KEY_CHAR, ch, 0, uptime_ms(), 0, 0);
-    nat_post_message(vm, DEV_KEYPAD, KEY_UP, ch, kc, uptime_ms() + 50, 0, 0);
-}
-static void post_nav(BBVM *vm, int ev, int dx, int dy) {
-    nat_post_message(vm, DEV_NAV, ev, (-(dy << 16)) | (dx & 0xffff), 0x20000000, uptime_ms(), 0, 0);
+    g_heldKey = ch; g_heldLeft = 15;
 }
 static void run_input(BBVM *vm, const char *act) {
     static int nshot;
@@ -58,7 +68,7 @@ static void run_input(BBVM *vm, const char *act) {
     else if (!strcmp(act, "space")) post_key(vm, ' ');
     else if (!strcmp(act, "esc")) post_key(vm, 27);
     else if (!strcmp(act, "menu")) post_key(vm, 0x1002);
-    else if (!strcmp(act, "click")) { post_nav(vm, NAV_CLICK, 0, 0); post_nav(vm, NAV_UNCLICK, 0, 0); }
+    else if (!strcmp(act, "click")) { release_key(vm); post_nav(vm, NAV_CLICK, 0, 0); g_heldKey = 0x10000; g_heldLeft = 15; }
     else if (!strcmp(act, "up")) post_nav(vm, NAV_MOVE, 0, -1);
     else if (!strcmp(act, "down")) post_nav(vm, NAV_MOVE, 0, 1);
     else if (!strcmp(act, "left")) post_nav(vm, NAV_MOVE, -8, 0);
@@ -248,6 +258,7 @@ int main(int argc, char **argv) {
             }
             if (!inp) inp = getenv("BBINPUT");
             sinceInput++;
+            if (g_heldKey >= 0 && --g_heldLeft <= 0) release_key(vm);
             if (inp && *inp && (!lm || fronted)) {
                 /* delays count loop passes: about 10 ms of device time each */
                 int delay = atoi(inp);

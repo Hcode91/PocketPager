@@ -4,9 +4,9 @@ Results from booting the Bold 9000 (OS 5.0) headlessly with each game, pressing 
 Many games come in several builds; the best result is listed. "Starts" means the game reached its title screen or menu in the test; it does not
 promise every level plays right.
 
-* Starts: 70
-* Partly: 14
-* Not yet: 52
+* Starts: 79
+* Partly: 10
+* Not yet: 47
 
 | Game | Result | Build that worked (under "BlackBerry OS/Games") |
 |---|---|---|
@@ -16,17 +16,17 @@ promise every level plays right.
 | Aces Traffic Pack 2 | Not yet |  |
 | Addictive Tower | Starts: reaches its title screen or menu | Addictive Tower/Addictive Tower D/Addictive Tower D/Addictive Tower Defense for OS 4.3, 4.5, 4.6, 4.7 ,5.0,man hinh360í-480, 480í-320, 480í-360,ban phim so |
 | Adventures-Of-Aggto | Starts: reaches its title screen or menu | Adventures-Of-Aggto |
-| Age of Empires 3 | Not yet (VM stops: vtable index -1 out of range for java.lang.StringBuffer (33)) |  |
-| Age-of-Empires 2 | Not yet (VM stops: vtable index -1 out of range for java.lang.StringBuffer (33)) |  |
+| Age of Empires 3 | Starts: reaches its title screen or menu | Age of Empires 3 |
+| Age-of-Empires 2 | Starts: reaches its title screen or menu | Age-of-Empires 2 |
 | Age-of-Heroes-V-Warriors-Way | Not yet |  |
-| AirCraft | Partly: menu shows but ignores keys |  |
+| AirCraft | Starts (most letter keys work) |  |
 | angelsword | Starts: reaches its title screen or menu | angelsword/angelsword_blackberry |
 | Angry Hunter | Starts: reaches its title screen or menu | Angry Hunter/AngryHunter/AngryHunter |
 | AngryFarm 1.0.86 | Not yet |  |
 | Arkad | Partly: menu shows but ignores keys |  |
 | Arkanoid DX | Not yet |  |
 | Arkanoid Evolution | Partly: one still screen |  |
-| Art of War 2 | Partly: shows its splash screen | Art of War 2/ArtOfWar2_899697/ArtOfWar2_Blackberry_480x360_enArchimobi |
+| Art of War 2 | Partly: stops on its loading bar | Art of War 2/ArtOfWar2_899697/ArtOfWar2_Blackberry_480x360_enArchimobi |
 | Asphalt 4 | Not yet |  |
 | Asphalt 4 Elite Racing [BlackBerry Bold 9000] | Not yet |  |
 | Asphalt 6 | Not yet |  |
@@ -48,7 +48,7 @@ promise every level plays right.
 | com uken forcesofwar blackberry | Not yet (online game: needs a network connection) |  |
 | Contra4 BB 320x240 | Not yet |  |
 | CrashNBurn | Not yet |  |
-| crazy-penguin | Partly: shows its splash screen | crazy-penguin/CrazyPenguin |
+| crazy-penguin | Partly: stops on its loading bar | crazy-penguin/CrazyPenguin |
 | cup bomberman 480x360 | Starts: reaches its title screen or menu | cup_bomberman_480x360 |
 | Danger Dash 2 | Not yet |  |
 | Delta Force | Starts: reaches its title screen or menu | Delta Force/Delta Force/Delta Force |
@@ -69,8 +69,8 @@ promise every level plays right.
 | football 81 | Starts: reaches its title screen or menu | football_81 |
 | FruitNinja2 Full Qwerty | Starts: reaches its title screen or menu | FruitNinja2_Full_Qwerty |
 | Galazer Deluxe [BlackBerry Bold 9900] | Not yet |  |
-| GazilaTaxi | Partly: menu shows but ignores keys |  |
-| Ghost Force | Partly: menu shows but ignores keys |  |
+| GazilaTaxi | Starts (soft keys are letter keys: try I, then X/Y in menus) |  |
+| Ghost Force | Starts (D works in its menu) |  |
 | Hero of Sparta Bb87 | Partly: one still screen |  |
 | Inca-Code | Starts: reaches its title screen or menu | Inca-Code/IncaCode |
 | Jet Pack Rider | Not yet |  |
@@ -86,7 +86,7 @@ promise every level plays right.
 | mouse Hunter ON STEROIDS | Not yet (needs OpenGL ES 3D graphics) |  |
 | N.O.V.A | Starts: reaches its title screen or menu | N.O.V.A_ |
 | N.O.V.A. 3 | Starts: reaches its title screen or menu | N.O.V.A. 3/N.O.V.A 3/N.O.V.A 3 |
-| Need for Speed Shift (9700) | Not yet |  |
+| Need for Speed Shift (9700) | Starts: reaches its title screen or menu | Need for Speed Shift (9700) |
 | need-for-speed-shift-bbos-7 | Not yet |  |
 | Next level pack 2 | Starts: reaches its title screen or menu | Next_level_pack_2 |
 | Next v1.6 | Starts: reaches its title screen or menu | Next v1.6/Next v1.6 |
@@ -117,14 +117,14 @@ promise every level plays right.
 | solitaire | Not yet |  |
 | sp8ball | Starts: reaches its title screen or menu | sp8ball/sp8ball |
 | Spider Man - Ultimate Power | Starts: reaches its title screen or menu | Spider Man - Ultimate Power/Spider Man Ultimate Power/Spider Man Ultimate Power |
-| Spore | Partly: shows its splash screen | Spore/Spore (BB9000) |
+| Spore | Starts: reaches its title screen or menu | Spore/Spore (BB9000) |
 | Spore (BB9000) | Starts: reaches its title screen or menu | Spore (BB9000) |
 | Street Fighter 2 Champion Edition (81xx, 8220, 83xx, 87xx, 88xx, 8900, 9000) | Starts: reaches its title screen or menu | Street Fighter 2 Champion Edition (81xx, 8220, 83xx, 87xx, 88xx, 8900, 9000) |
 | Stunt Pilot | Not yet |  |
 | Sudoku [480x360] | Starts: reaches its title screen or menu | Sudoku [480x360] |
 | Sudoku v46 480x320 | Starts: reaches its title screen or menu | Sudoku_v46_480x320 |
 | Super KO Boxing 2 | Not yet |  |
-| Terminator Salvation | Not yet (VM stops: vtable index -1 out of range for java.io.ByteArrayInputStrea) |  |
+| Terminator Salvation | Partly: one still screen |  |
 | Tetris | Not yet |  |
 | Tetris (BB9000) | Not yet |  |
 | Tetris Blockout (90xx) | Not yet |  |
@@ -138,12 +138,12 @@ promise every level plays right.
 | tictactoe | Starts: reaches its title screen or menu | tictactoe/tictactoe |
 | tintin | Starts: reaches its title screen or menu | tintin |
 | Tom Clancys 838788 | Not yet |  |
-| TombRaiderUnderworld 83878588 | Partly: menu shows but ignores keys |  |
+| TombRaiderUnderworld 83878588 | Starts (click past the sound menu) |  |
 | Tony Hawk Project 8 | Starts: reaches its title screen or menu | Tony Hawk Project 8/Tony Hawk Project 8 |
 | Total Conquest | Starts: reaches its title screen or menu | Total Conquest/Total Conquest/Total Conquest |
 | Tower Bloxx | Not yet |  |
 | Townsmen6 | Starts: reaches its title screen or menu | Townsmen6 |
 | ultimate fighter | Starts: reaches its title screen or menu | ultimate_fighter |
 | Where s wally now | Starts: reaches its title screen or menu | Where_s wally now |
-| Worms2 | Not yet |  |
+| Worms2 | Starts: reaches its title screen or menu | Worms2 |
 | Zombie Walk | Starts: reaches its title screen or menu | Zombie Walk/zombie_walk/zombie_walk |

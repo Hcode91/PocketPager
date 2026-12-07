@@ -372,8 +372,12 @@ BBModule *cod_parse(const char *name, uint8_t *buf, size_t size, char *err, size
     p = member_table(m, o_vrfix, adv, FX_VROUTINE, &fv);
     p = o_ccfix;
     { int n = rd16(d + p); p += 2;
-      for (int i = 0; i < n && p < g_limit; i++) { p += p & 1; int ci = cref_index(m, rd16(d + p)); p += 2; p = fix_entry(d, p, &fv, FX_CLASS, (uint32_t)ci); } }
-    p = member_table(m, o_ffix, 0, FX_FIELD, &fv);
+      /* a records-only table (just class refs, no code positions) ends right
+       * where the field table starts; reading lists from it would invent fixups */
+      if (!(n > 0 && o_ffix == o_ccfix + 2 + 2 * n))
+          for (int i = 0; i < n && p < g_limit; i++) { p += p & 1; int ci = cref_index(m, rd16(d + p)); p += 2; p = fix_entry(d, p, &fv, FX_CLASS, (uint32_t)ci); } }
+    { int n = (int16_t)rd16(d + o_ffix);
+      if (!(n > 0 && o_lffix == o_ffix + 2 + 6 * n)) member_table(m, o_ffix, 0, FX_FIELD, &fv); }
     p = o_lffix;
     { int n = rd16(d + p); p += 2;
       for (int i = 0; i < n && p < g_limit; i++) {
