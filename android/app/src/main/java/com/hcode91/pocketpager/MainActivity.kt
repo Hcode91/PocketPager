@@ -30,13 +30,65 @@ class MainActivity : Activity() {
     private val ui = Handler(Looper.getMainLooper())
     private val logBuf = StringBuilder()
 
-    private val osFile by lazy { File(filesDir, "os.bin") }
-    private val flashFile by lazy { File(filesDir, "flash.bin") }
+    /* Each pager model keeps its own OS and flash, so all four can be set up
+     * side by side: files/pagers/<model>/os.bin and flash.bin. */
+    private val prefs by lazy { getSharedPreferences("pagers", MODE_PRIVATE) }
+    private var slot: String = ""
+    private fun slotDir(m: String) = File(filesDir, "pagers/$m").apply { mkdirs() }
+    private val osFile get() = File(slotDir(slot), "os.bin")
+    private val flashFile get() = File(slotDir(slot), "flash.bin")
+    private fun modelsSetUp() = MODELS.filter { File(filesDir, "pagers/$it/os.bin").exists() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         buildUi()
-        if (osFile.exists()) startEmulator(osFile.readBytes()) else showWelcome()
+        migrateOldFiles()
+        open(intent?.getStringExtra(EXTRA_MODEL))
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        intent.getStringExtra(EXTRA_MODEL)?.let { if (it != slot) { emulator?.stop(); saveFlash(); open(it) } }
+    }
+
+    /** Opens a model's saved device, or the last one used, or the welcome text. */
+    private fun open(want: String?) {
+        val m = want?.takeIf { it in MODELS } ?: prefs.getString("last", null) ?: modelsSetUp().firstOrNull()
+        if (m != null && File(filesDir, "pagers/$m/os.bin").exists()) {
+            slot = m
+            startEmulator(osFile.readBytes())
+        } else {
+            if (want != null) Toast.makeText(this, "The $want isn't set up yet: use Load Flash", Toast.LENGTH_LONG).show()
+            showWelcome()
+        }
+    }
+
+    /** Builds before per-model slots kept one os.bin and flash.bin. */
+    private fun migrateOldFiles() {
+        val os = File(filesDir, "os.bin"); val fl = File(filesDir, "flash.bin")
+        if (!os.exists()) return
+        try {
+            val m = Emulator(os.readBytes()).let { e -> modelCode(e.modelName).also { e.destroy() } }
+            os.renameTo(File(slotDir(m), "os.bin"))
+            if (fl.exists()) fl.renameTo(File(slotDir(m), "flash.bin"))
+            prefs.edit().putString("last", m).apply()
+        } catch (e: Exception) { os.delete(); fl.delete() }
+    }
+
+    private fun modelCode(name: String) = name.filter { it.isDigit() }.ifEmpty { "957" }
+
+    private fun pickModel() {
+        val set = modelsSetUp()
+        if (set.size < 2) {
+            Toast.makeText(this, "Load a flash image for another model to switch between them", Toast.LENGTH_LONG).show()
+            return
+        }
+        android.app.AlertDialog.Builder(this)
+            .setTitle("Pager model")
+            .setItems(set.map { "RIM $it" + if (it == slot) "  (current)" else "" }.toTypedArray()) { _, i ->
+                if (set[i] != slot) { emulator?.stop(); saveFlash(); open(set[i]) }
+            }.show()
     }
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
@@ -51,6 +103,7 @@ class MainActivity : Activity() {
         val bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         bar.addView(toolButton("Load OS") { pickOs() }, weight())
         bar.addView(toolButton("Load Flash") { pickFlash() }, weight())
+        bar.addView(toolButton("Model") { pickModel() }, weight())
         bar.addView(toolButton("Reset") { emulator?.resetRequested = true }, weight())
         bar.addView(toolButton("Log") { showLog(true) }, weight())
         root.addView(bar)
@@ -239,11 +292,9 @@ class MainActivity : Activity() {
             Toast.makeText(this, "No OS found in this flash image", Toast.LENGTH_LONG).show()
             return
         }
-        flashFile.writeBytes(bytes)
-        if (startEmulator(os)) {
-            osFile.writeBytes(os)
+        emulator?.stop(); saveFlash()
+        if (startEmulator(os, bytes))
             Toast.makeText(this, "Loaded ${emulator?.modelName} flash", Toast.LENGTH_SHORT).show()
-        }
     }
 
     @Deprecated("Deprecated in Java")
@@ -255,9 +306,9 @@ class MainActivity : Activity() {
             val bytes = contentResolver.openInputStream(uri)!!.use { it.readBytes() }
             when (requestCode) {
                 REQ_OS -> {
-                    // A new OS starts from a freshly formatted device.
-                    flashFile.delete()
-                    if (startEmulator(bytes)) osFile.writeBytes(bytes)
+                    // A new OS starts that model from a freshly formatted device.
+                    emulator?.stop(); saveFlash()
+                    startEmulator(bytes, fresh = true)
                 }
                 REQ_FLASH -> importFlash(bytes)
             }
@@ -266,14 +317,25 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun startEmulator(bytes: ByteArray): Boolean {
+    /**
+     * Starts the emulator for an OS image. Its model picks the slot: a new
+     * flash image (or a fresh device) is saved there, otherwise the slot's
+     * saved flash is loaded.
+     */
+    private fun startEmulator(bytes: ByteArray, flash: ByteArray? = null, fresh: Boolean = false): Boolean {
         emulator?.destroy()
         emulator = null
         return try {
             val emu = Emulator(bytes)
             emu.onFrame = { lcd.postInvalidate() }
-            if (flashFile.length() == Native.FLASH_SIZE.toLong())
-                emu.loadFlash(flashFile.readBytes())
+            slot = modelCode(emu.modelName)
+            prefs.edit().putString("last", slot).apply()
+            if (osFile.readBytesOrNull()?.contentEquals(bytes) != true) osFile.writeBytes(bytes)
+            when {
+                flash != null -> { emu.loadFlash(flash); flashFile.writeBytes(flash) }
+                fresh -> flashFile.delete()
+                flashFile.length() == Native.FLASH_SIZE.toLong() -> emu.loadFlash(flashFile.readBytes())
+            }
             emulator = emu
             lcd.emulator = emu
             emu.start()
@@ -303,7 +365,11 @@ class MainActivity : Activity() {
     }
 
     companion object {
+        const val EXTRA_MODEL = "model"
+        val MODELS = listOf("850", "857", "950", "957")
         private const val REQ_OS = 1
         private const val REQ_FLASH = 2
     }
 }
+
+private fun File.readBytesOrNull(): ByteArray? = if (exists()) readBytes() else null

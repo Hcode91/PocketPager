@@ -132,6 +132,11 @@ int bbh_foreground(const char *module) {
     Thread *lt;
     ref_t m = app_manager(&lt);
     if (!m) return -1;
+    /* Already in front: asking again would activate it a second time, and some
+     * games (EA's) push their screen on every activation, which throws. */
+    BBRoutine *gf = vm_find_method(g_vm, vm_obj(g_vm, m)->cls, "getForegroundProcessId", "");
+    uint32_t cur[2] = { 0, 0 }, self[1] = { m };
+    if (gf && vm_call(g_vm, lt, gf, self, 1, cur) >= 0 && (int)cur[0] == pid) return pid;
     BBRoutine *rf = vm_find_method(g_vm, vm_obj(g_vm, m)->cls, "requestForeground", "I");
     uint32_t args[2] = { m, (uint32_t)pid };
     if (!rf || vm_call(g_vm, lt, rf, args, 2, NULL) < 0) return -1;

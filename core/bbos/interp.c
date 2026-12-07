@@ -524,6 +524,21 @@ static void do_return(BBVM *vm, Thread *t, int slots) {
 }
 
 /* for traces: show short strings behind references */
+
+/* Calls in modules with indexed routine refs: module 0xff + ref index */
+static BBMemberRef *indexed_rref(BBModule *m, uint16_t idx) {
+    if (m->rIdxBase < 0 || idx >= m->rIdxCount) return NULL;
+    return &m->mrefs[m->rIdxBase + idx];
+}
+/* Names a member ref for "unresolved" log lines: Class.name */
+static const char *mref_desc(BBModule *m, BBMemberRef *mr, char *buf, size_t n) {
+    if (!mr) { snprintf(buf, n, "?"); return buf; }
+    const BBClassRef *c = (mr->cref >= 0 && mr->cref < m->ncref) ? &m->crefs[mr->cref] : NULL;
+    snprintf(buf, n, "%s%s%s.%s", c && c->pkg ? c->pkg : "", c && c->pkg && *c->pkg ? "." : "",
+             c && c->cls ? c->cls : "?", mr->name ? mr->name : "?");
+    return buf;
+}
+
 static void trace_str(BBVM *vm, uint32_t v, char *out, size_t n) {
     if ((v & 0xf0000000u) != 0x60000000u) return;
     Obj *o = vm_obj(vm, v);
@@ -680,8 +695,13 @@ int vm_run_thread(BBVM *vm, Thread *t, long long budget, int baseDepth) {
                 int lib = op == 0x6a || op == 0x6c || op == 0x6e || op == 0x70;
                 const BBFixup *fx = cod_fixup_at(m, (uint16_t)o);
                 BBModule *sm = NULL; BBClass *k = NULL; int addr = -1;
-                if (fx && fx->kind == FX_SFIELD) {
-                    BBMemberRef *mr = &m->mrefs[fx->idx];
+                BBMemberRef *imr = NULL;
+                if (!fx && lib && m->code[o] == 0xff && m->sfIdxBase >= 0) {
+                    uint16_t ix = rd16(m->code + o + lib + 1);
+                    if (ix < m->sfIdxCount) imr = &m->mrefs[m->sfIdxBase + ix];
+                }
+                if ((fx && fx->kind == FX_SFIELD) || imr) {
+                    BBMemberRef *mr = imr ? imr : &m->mrefs[fx->idx];
                     BBClass *c = member_class(vm, m, mr), *owner = NULL;
                     BBField *sf = c ? static_by_name(vm, c, mr->name, &owner) : NULL;
                     if (sf) { sm = owner->mod; k = owner; addr = sf->addr; }
@@ -1027,25 +1047,32 @@ int vm_run_thread(BBVM *vm, Thread *t, long long budget, int baseDepth) {
                 case 0xde: in->a = m->code[o] >> 2; in->b = (m->code[o] & 3) + 1; break;
                 case 0x03: case 0x05: case 0x04: case 0x06: {
                     int lib = op == 0x04 || op == 0x06;
+                    if (!mr && lib && m->code[o] == 0xff) mr = indexed_rref(m, rd16(m->code + o + 1));
                     BBRoutine *r = mr ? resolve_member_routine(vm, m, mr, 0)
                                       : routine_in(vm, m, lib ? modbyte(m, o) : 0, rd16(m->code + o + lib));
                     in->p = r; in->b = m->code[o + lib + 2];
-                    if (!r) { vm_log(vm, "unresolved call at %s @%u", m->name, in->pc); THROW("java.lang.NoSuchMethodError", m->name); }
+                    if (!r) { { char d_[256]; int mo_ = lib ? modbyte(m, o) : 0; BBModule *t_ = vm_mod_ord(vm, m, mo_);
+                      vm_log(vm, "unresolved call at %s @%u op %02x: %s -> module #%d %s offset %u", m->name, in->pc, op, mref_desc(m, mr, d_, sizeof d_), mo_,
+                             t_ ? t_->name : "(missing)", rd16(m->code + o + lib)); } THROW("java.lang.NoSuchMethodError", m->name); }
                     break;
                 }
                 case 0x07: case 0x08: {
                     int lib = op == 0x08;
+                    if (!mr && lib && m->code[o] == 0xff) mr = indexed_rref(m, rd16(m->code + o + lib + 1));
                     BBRoutine *r = mr ? resolve_member_routine(vm, m, mr, 1)
                                       : routine_in(vm, m, lib ? modbyte(m, o) : 0, rd16(m->code + o + lib + 1));
-                    if (!r) { vm_log(vm, "unresolved static call at %s @%u", m->name, in->pc); THROW("java.lang.NoSuchMethodError", m->name); }
+                    if (!r) { { char d_[256]; int mo_ = lib ? modbyte(m, o) : 0; BBModule *t_ = vm_mod_ord(vm, m, mo_);
+                      vm_log(vm, "unresolved static call at %s @%u op %02x: %s -> module #%d %s offset %u", m->name, in->pc, op, mref_desc(m, mr, d_, sizeof d_), mo_,
+                             t_ ? t_->name : "(missing)", rd16(m->code + o + lib + 1)); } THROW("java.lang.NoSuchMethodError", m->name); }
                     in->p = r; in->b = r->nargs;
                     break;
                 }
                 case 0x0c: case 0x0d: {
                     int lib = op == 0x0d;
+                    if (!mr && lib && m->code[o] == 0xff) mr = indexed_rref(m, rd16(m->code + o + 1));
                     BBRoutine *r = mr ? resolve_member_routine(vm, m, mr, 0)
                                       : routine_in(vm, m, lib ? modbyte(m, o) : 0, rd16(m->code + o + lib));
-                    if (!r) { vm_log(vm, "unresolved jumpspecial at %s @%u", m->name, in->pc); THROW("java.lang.NoSuchMethodError", m->name); }
+                    if (!r) { { char d_[256]; vm_log(vm, "unresolved jumpspecial at %s @%u: %s", m->name, in->pc, mref_desc(m, mr, d_, sizeof d_)); } THROW("java.lang.NoSuchMethodError", m->name); }
                     in->p = r;
                     break;
                 }

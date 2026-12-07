@@ -354,7 +354,20 @@ BBModule *cod_parse(const char *name, uint8_t *buf, size_t size, char *err, size
     /* fixup tables */
     FixVec fv = {0};
     int adv = m->dver >= 6;
-    p = member_table(m, o_rfix, adv, FX_ROUTINE, &fv);
+    m->rIdxBase = -1; m->rIdxCount = 0;
+    { int n = (int16_t)rd16(d + o_rfix);
+      if (!adv && n > 0 && o_srfix == o_rfix + 2 + 6 * n) {
+          /* indexed routine refs: records only, no fixup lists */
+          m->rIdxBase = m->nmref; m->rIdxCount = n;
+          for (int i = 0; i < n; i++) {
+              uint32_t q = o_rfix + 2 + 6 * i;
+              BBMemberRef r = {0};
+              r.cref = cref_index(m, rd16(d + q));
+              r.name = cod_name(m, rd16(d + q + 2));
+              r.tl = rd16(d + q + 4);
+              mref_push(m, r);
+          }
+      } else member_table(m, o_rfix, adv, FX_ROUTINE, &fv); }
     p = member_table(m, o_srfix, adv, FX_SROUTINE, &fv);
     p = member_table(m, o_vrfix, adv, FX_VROUTINE, &fv);
     p = o_ccfix;
@@ -368,7 +381,21 @@ BBModule *cod_parse(const char *name, uint8_t *buf, size_t size, char *err, size
           mref_push(m, r);
           p = fix_entry(d, p, &fv, FX_LFIELD, (uint32_t)(m->nmref - 1));
       } }
-    p = member_table(m, o_sffix, 0, FX_SFIELD, &fv);
+    m->sfIdxBase = -1; m->sfIdxCount = 0;
+    { int n = (int16_t)rd16(d + o_sffix);
+      if (n > 0 && o_mcfix == o_sffix + 2 + 6 * n) {
+          /* indexed static field refs: records only */
+          m->sfIdxBase = m->nmref; m->sfIdxCount = n;
+          for (int i = 0; i < n; i++) {
+              uint32_t q = o_sffix + 2 + 6 * i;
+              BBMemberRef r = {0};
+              r.cref = cref_index(m, rd16(d + q));
+              r.name = cod_name(m, rd16(d + q + 2));
+              r.tl = rd16(d + q + 4);
+              mref_push(m, r);
+          }
+          p = o_mcfix;
+      } else p = member_table(m, o_sffix, 0, FX_SFIELD, &fv); }
     p = o_mcfix;
     { int n = rd16(d + p); p += 2;
       for (int i = 0; i < n && p < g_limit; i++) { int mo = d[p++]; p = fix_entry(d, p, &fv, FX_MODULE, (uint32_t)mo); } }

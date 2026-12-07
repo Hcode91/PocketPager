@@ -120,6 +120,10 @@ typedef struct BBModule {
     int ncref; BBClassRef *crefs;
     uint16_t *crefOff;      /* data offset of each class ref */
     int nmref; BBMemberRef *mrefs;
+    /* Some modules list routine refs without code positions; their calls then
+     * encode module 0xff plus an index into that list. */
+    int rIdxBase, rIdxCount;
+    int sfIdxBase, sfIdxCount;     /* same for static field refs (getstatic_lib ff ff idx) */
     int nfix; BBFixup *fix; /* sorted by offset */
     uint16_t staticSize;
     uint32_t *statics;      /* initial static area (each process gets a copy) */

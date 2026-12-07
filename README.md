@@ -66,15 +66,21 @@ plays; other built-in games are in progress.
    latch for the next key). A gamepad or keyboard works too: D-pad rolls,
    A presses the trackball, B is Escape, Start is Menu.
 4. **Add apps** takes more `.cod` files or a `.zip` of them.
+   [docs/BBOS_GAMES.md](docs/BBOS_GAMES.md) lists which of 137 tested games start.
 5. **Save** / **Load** (top bar while playing) keep four save slots. The
    first save also writes a shared base file (about 75 MB); each slot then
    holds only what differs from it, usually well under 1 MB. Saves belong
    to the app build that made them: after an update, older ones won't load.
 
+Pager models: each of the 850, 857, 950 and 957 keeps its own saved device. **Model** switches
+between the ones set up, and a launch request with `game_id` set to `850`, `857`, `950` or `957`
+opens that model directly.
+
 Tools for this family: `tools/bbimport` (unpack an installer:
 `bbimport installer.exe outdir`), `tools/bbrun` (boot headlessly:
 `bbrun -d outdir net_rim_app_manager net.rim.device.api.system.ApplicationManagerApp`,
-with `BBLAUNCH=module` and `BBINPUT="10:menu,10:click,5:shot"` scripted input).
+with `BBLAUNCH=module` (or `a|b|c` to try several) and `BBINPUT="10:menu,10:click,5:shot"`
+scripted input; `BBSHOTDIR` sets where `shot` saves).
 
 ## Layout
 

@@ -124,11 +124,64 @@ static int inflate_to(BBVM *vm, Obj *src, uint32_t off, uint32_t len, int gzip, 
     return 1;
 }
 NAT(inf_init) { UNUSED; Obj *o = vm_obj(vm, a[0]); if (o && o->len > 2) o->d[2] = a[1]; return NAT_OK; }
+/* RIM's Inflater is a stream: games feed a gzip or zlib file in chunks (often
+ * 5 KB at a time) and take whatever output each chunk yields. One zlib stream
+ * is kept per Inflater object until its data ends. */
+#include <zlib.h>
+typedef struct { ref_t obj; z_stream zs; int live; uint32_t used; } InfStream;
+static InfStream g_inf[32];
+static uint32_t g_infTick;
+
+static InfStream *inf_stream(ref_t obj, const uint8_t *first, uint32_t n) {
+    InfStream *free_ = NULL, *old = &g_inf[0];
+    for (int i = 0; i < 32; i++) {
+        if (g_inf[i].live && g_inf[i].obj == obj) { g_inf[i].used = ++g_infTick; return &g_inf[i]; }
+        if (!g_inf[i].live && !free_) free_ = &g_inf[i];
+        if (g_inf[i].used < old->used) old = &g_inf[i];
+    }
+    InfStream *e = free_ ? free_ : old;           /* reuse the least recently used */
+    if (e->live) inflateEnd(&e->zs);
+    memset(e, 0, sizeof *e);
+    /* gzip or zlib header: let zlib detect it; anything else is raw deflate */
+    int hdr = n >= 2 && ((first[0] == 0x1f && first[1] == 0x8b) ||
+                         ((first[0] & 0x0f) == 8 && ((first[0] << 8) | first[1]) % 31 == 0));
+    if (inflateInit2(&e->zs, hdr ? 15 + 32 : -15) != Z_OK) return NULL;
+    e->obj = obj; e->live = 1; e->used = ++g_infTick;
+    return e;
+}
+
 NAT(inf_decompress) {
-    UNUSED; ref_t r;
-    inflate_to(vm, vm_obj(vm, a[1]), a[2], a[3], 0, &r);
-    if (!r) vm_log(vm, "Inflater: bad data");
-    ret[0] = r;
+    UNUSED;
+    ret[0] = 0;
+    Obj *src = vm_obj(vm, a[1]);
+    uint32_t off = a[2], len = a[3];
+    if (!src || off > src->len || len > src->len - off) return NAT_OK;
+    const uint8_t *in = (const uint8_t *)src->d + off;
+    if (getenv("BBINFLOG")) vm_log(vm, "inflate call obj %x len %u off %u: %02x %02x", a[0], len, off, len ? in[0] : 0, len > 1 ? in[1] : 0);
+    InfStream *e = inf_stream(a[0], in, len);
+    if (!e) return NAT_OK;
+    size_t cap = (size_t)len * 4 + 256, n = 0;
+    uint8_t *out = malloc(cap);
+    e->zs.next_in = (Bytef *)in; e->zs.avail_in = len;
+    int rc = Z_OK;
+    while (out) {
+        if (n == cap) { cap *= 2; uint8_t *o2 = realloc(out, cap); if (!o2) break; out = o2; }
+        e->zs.next_out = out + n; e->zs.avail_out = (uInt)(cap - n);
+        rc = inflate(&e->zs, Z_NO_FLUSH);
+        n = cap - e->zs.avail_out;
+        if (rc == Z_STREAM_END || rc < 0 && rc != Z_BUF_ERROR) break;
+        if (e->zs.avail_in == 0 && e->zs.avail_out > 0) break;   /* chunk used up */
+    }
+    if (rc == Z_STREAM_END || (rc < 0 && rc != Z_BUF_ERROR)) {
+        if (rc < 0) vm_log(vm, "Inflater: bad data (%s, %u bytes at %u)", e->zs.msg ? e->zs.msg : "?", len, off);
+        inflateEnd(&e->zs); e->live = 0;
+    }
+    if (out && (rc >= 0 || rc == Z_BUF_ERROR)) {
+        ret[0] = vm_new_array(vm, BT_BYTE, NULL, 1, (uint32_t)n);
+        Obj *o = vm_obj(vm, ret[0]);
+        if (o && n) memcpy(o->d, out, n);
+    }
+    free(out);
     return NAT_OK;
 }
 NAT(inf_gzip) { UNUSED; ref_t r; inflate_to(vm, vm_obj(vm, a[0]), a[1], a[2], 1, &r); ret[0] = r; return NAT_OK; }

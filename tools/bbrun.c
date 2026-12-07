@@ -65,8 +65,9 @@ static void run_input(BBVM *vm, const char *act) {
     else if (!strcmp(act, "right")) post_nav(vm, NAV_MOVE, 8, 0);
     else if (!strcmp(act, "shot")) {
         /* numbered by the files already there: a loaded state must not reuse names */
-        char p[64];
-        for (nshot = 0;; nshot++) { snprintf(p, sizeof p, "/tmp/bbshot%d.ppm", nshot); FILE *e = fopen(p, "rb"); if (!e) break; fclose(e); }
+        char p[512];
+        const char *dir = getenv("BBSHOTDIR") ? getenv("BBSHOTDIR") : "/tmp";
+        for (nshot = 0;; nshot++) { snprintf(p, sizeof p, "%s/bbshot%d.ppm", dir, nshot); FILE *e = fopen(p, "rb"); if (!e) break; fclose(e); }
         save_screen(p);
     }
     else if (!strcmp(act, "save") || !strcmp(act, "load")) {
@@ -210,9 +211,16 @@ int main(int argc, char **argv) {
                 if (get && vm_call(vm, lt, get, NULL, 0, r) >= 0 && r[0]) {
                     Obj *o = vm_obj(vm, r[0]);
                     BBRoutine *launch = vm_find_method(vm, o->cls, "launch", "Ljava.lang.String;");
-                    uint32_t args[2] = { r[0], vm_new_string(vm, lm) };
-                    int rc2 = launch ? vm_call(vm, lt, launch, args, 2, NULL) : -9;
-                    fprintf(stderr, "launch %s -> %d\n", lm, rc2);
+                    /* BBLAUNCH may list several modules ("a|b|c"): the first one that launches wins */
+                    static char chosen[256];
+                    char list[1024]; snprintf(list, sizeof list, "%s", lm);
+                    int rc2 = -9;
+                    for (char *sv = NULL, *nm = strtok_r(list, "|", &sv); nm; nm = strtok_r(NULL, "|", &sv)) {
+                        uint32_t args[2] = { r[0], vm_new_string(vm, nm) };
+                        rc2 = launch ? vm_call(vm, lt, launch, args, 2, NULL) : -9;
+                        fprintf(stderr, "launch %s -> %d\n", nm, rc2);
+                        if (rc2 >= 0) { snprintf(chosen, sizeof chosen, "%s", nm); lm = chosen; setenv("BBLAUNCH", chosen, 1); break; }
+                    }
                 } else fprintf(stderr, "launch %s: no application manager\n", lm);
             }
             /* then bring it to the front, as the home screen would */
@@ -229,9 +237,12 @@ int main(int argc, char **argv) {
                 lt->procId = 1;
                 uint32_t r[2] = { 0, 0 };
                 if (pid >= 0 && get && vm_call(vm, lt, get, NULL, 0, r) >= 0 && r[0]) {
+                    BBRoutine *gf = vm_find_method(vm, vm_obj(vm, r[0])->cls, "getForegroundProcessId", "");
+                    uint32_t cur[2] = { 0, 0 }, self[1] = { r[0] };
+                    int already = gf && vm_call(vm, lt, gf, self, 1, cur) >= 0 && (int)cur[0] == pid;
                     BBRoutine *rf = vm_find_method(vm, vm_obj(vm, r[0])->cls, "requestForeground", "I");
                     uint32_t args[2] = { r[0], (uint32_t)pid };
-                    int rc2 = rf ? vm_call(vm, lt, rf, args, 2, NULL) : -9;
+                    int rc2 = already ? 1 : rf ? vm_call(vm, lt, rf, args, 2, NULL) : -9;
                     fprintf(stderr, "foreground pid %d -> %d\n", pid, rc2);
                 } else fprintf(stderr, "foreground: %s not running\n", lm);
             }

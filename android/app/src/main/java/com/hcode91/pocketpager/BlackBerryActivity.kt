@@ -55,8 +55,13 @@ class BlackBerryActivity : Activity() {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         // a launch request without a game is for the pagers
-        if (intent?.action == POCKET_LAUNCH && intent.getStringExtra("game_id").isNullOrBlank()) {
-            startActivity(Intent(this, MainActivity::class.java))
+        // a launch request without a game, or naming a pager model, is for the pagers
+        val gid = intent?.getStringExtra("game_id")?.trim().orEmpty().removePrefix("RIM ").removePrefix("rim ")
+        if (intent?.action == POCKET_LAUNCH && (gid.isEmpty() || gid in MainActivity.MODELS)) {
+            startActivity(Intent(this, MainActivity::class.java).apply {
+                if (gid.isNotEmpty()) putExtra(MainActivity.EXTRA_MODEL, gid)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            })
             finish()
             return
         }
