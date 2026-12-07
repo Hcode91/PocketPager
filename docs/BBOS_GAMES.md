@@ -8,142 +8,142 @@ promise every level plays right.
 * Partly: 23
 * Not yet: 51
 
-| Game | Result |
-|---|---|
+| Game | Result | Build that worked (under "BlackBerry OS/Games") |
+|---|---|---|
 |  | Not yet |
-| Absolute-Trivia | Starts: reaches its title screen or menu |
-| Aces of the Luftwaffe 2 | Not yet |
-| Aces Traffic Pack 2 | Not yet |
-| Addictive Tower | Starts: reaches its title screen or menu |
-| Adventures-Of-Aggto | Starts: reaches its title screen or menu |
-| Age of Empires 3 | Not yet (VM stops: vtable index -1 out of range for java.lang.StringBuffer (33)) |
-| Age-of-Empires 2 | Not yet (VM stops: vtable index -1 out of range for java.lang.StringBuffer (33)) |
-| Age-of-Heroes-V-Warriors-Way | Not yet |
-| AirCraft | Partly: one still screen |
-| angelsword | Starts: reaches its title screen or menu |
-| Angry Hunter | Starts: reaches its title screen or menu |
-| AngryFarm 1.0.86 | Not yet |
-| Arkad | Partly: one still screen |
-| Arkanoid DX | Not yet |
-| Arkanoid Evolution | Partly: one still screen |
-| Art of War 2 | Partly: shows its splash screen |
-| Asphalt 4 | Not yet |
-| Asphalt 4 Elite Racing [BlackBerry Bold 9000] | Not yet |
-| Asphalt 6 | Not yet |
-| Asphalt88 83 | Not yet |
-| Assassin's Creed 2 | Starts: reaches its title screen or menu |
-| Atari-Asteroids 1 | Starts: reaches its title screen or menu |
-| Attack-Breaker-Pro | Starts: reaches its title screen or menu |
-| Batman 20Begin | Not yet |
-| Bejeweled | Not yet |
-| bejeweled | Not yet |
-| Bermuda81 | Starts: reaches its title screen or menu |
-| Bix v1.1.2 Non Touch | Starts: reaches its title screen or menu |
-| Black Jack King BBM | Not yet (needs net.rim.blackberry.api.bbm.platform.BBMPlatformApplication) |
-| blackberry 2048 | Starts: reaches its title screen or menu |
-| BombSweeper | Starts: reaches its title screen or menu |
-| Bugs Traffic | Starts: reaches its title screen or menu |
-| Call of Duty - MW - Force Recon (Bold) | Not yet |
-| Call-of-Duty-5-Wo #1 | Partly: shows its splash screen |
-| com uken forcesofwar blackberry | Partly: one still screen |
-| Contra4 BB 320x240 | Not yet |
-| CrashNBurn | Not yet |
-| crazy-penguin | Partly: shows its splash screen |
-| cup bomberman 480x360 | Starts: reaches its title screen or menu |
-| Danger Dash 2 | Not yet |
-| Delta Force | Starts: reaches its title screen or menu |
-| Diamond Islands | Starts: reaches its title screen or menu |
-| Diamond Twister 2 | Starts: reaches its title screen or menu |
-| Diner Dash 2 [Bold] | Partly: shows its splash screen |
-| Dinner 2 | Partly: shows its splash screen |
-| Dinner Dash | Partly: shows its splash screen |
-| Dog Plumber | Starts: reaches its title screen or menu |
-| DoodleFit | Partly: shows its splash screen |
-| Dots 1.2 | Not yet |
-| Dragon Mania | Starts: reaches its title screen or menu |
-| Egg Toss | Not yet |
-| FIFA-Street-3 4 | Partly: one still screen |
-| fifa14 | Partly: one still screen |
-| Fish Rumble | Starts: reaches its title screen or menu |
-| Flap Bird | Not yet |
-| football 81 | Starts: reaches its title screen or menu |
-| FruitNinja2 Full Qwerty | Starts: reaches its title screen or menu |
-| Galazer Deluxe [BlackBerry Bold 9900] | Not yet |
-| GazilaTaxi | Partly: one still screen |
-| Ghost Force | Partly: one still screen |
-| Hero of Sparta Bb87 | Partly: one still screen |
-| Inca-Code | Starts: reaches its title screen or menu |
-| Jet Pack Rider | Not yet |
-| Kingdoms and Lords | Starts: reaches its title screen or menu |
-| Klondike [480x360] | Not yet |
-| LearnToFly | Not yet |
-| Marble Madness (bold) | Starts: reaches its title screen or menu |
-| Maze | Starts: reaches its title screen or menu |
-| Medieval Combat | Not yet |
-| Metal Slug 83 87 88 | Not yet |
-| Millionaire09 | Starts: reaches its title screen or menu |
-| Milllionaire | Starts: reaches its title screen or menu |
-| mouse Hunter ON STEROIDS | Partly: one still screen |
-| N.O.V.A | Starts: reaches its title screen or menu |
-| N.O.V.A. 3 | Starts: reaches its title screen or menu |
-| Need for Speed Shift (9700) | Not yet |
-| need-for-speed-shift-bbos-7 | Not yet |
-| Next level pack 2 | Starts: reaches its title screen or menu |
-| Next v1.6 | Starts: reaches its title screen or menu |
-| NOVA 87 | Starts: reaches its title screen or menu |
-| Pacman | Starts: reaches its title screen or menu |
-| PACMANChampionshipEdition | Partly: one still screen |
-| pangolin | Starts: reaches its title screen or menu |
-| Pinball | Starts: reaches its title screen or menu |
-| Pipyakas 838887 4.2 | Not yet |
-| Pirates 203 | Partly: shows its splash screen |
-| PlantsvsZombies | Starts: reaches its title screen or menu |
-| platinumsudoku 838788 | Not yet |
-| Pokemon Yellow | Starts: reaches its title screen or menu |
-| PrinceOfPersia 83858788 | Starts: reaches its title screen or menu |
-| Psychedelic GravityRunner | Starts: reaches its title screen or menu |
-| Rainbowsix3 | Starts: reaches its title screen or menu |
-| RidgeRacerD | Not yet |
-| Rollercoaster Rush 99 Tracks (81xx 8220 83xx 87xx 88xx 8900 9000) | Not yet |
-| Rollercoaster Rush 99 Tracks (81xx, 8220, 83xx, 87xx, 88xx, 8900, 9000) | Not yet |
-| Rubik | Not yet |
-| ScoreMobile v1.8 | Not yet (needs net.rim.blackberry.api.messagelist.ApplicationFolderIntegrationConfig) |
-| SeaBattle | Starts: reaches its title screen or menu |
-| Sim City Deluxe | Starts: reaches its title screen or menu |
-| Sliding Penguin | Starts: reaches its title screen or menu |
-| Snake Deluxe | Starts: reaches its title screen or menu |
-| Snake Deluxe2.0 (alx) | Starts: reaches its title screen or menu |
-| SolaRola28240x32029 | Partly: one still screen |
-| solitaire | Not yet |
-| sp8ball | Starts: reaches its title screen or menu |
-| Spider Man - Ultimate Power | Starts: reaches its title screen or menu |
-| Spore | Partly: shows its splash screen |
-| Spore (BB9000) | Starts: reaches its title screen or menu |
-| Street Fighter 2 Champion Edition (81xx, 8220, 83xx, 87xx, 88xx, 8900, 9000) | Starts: reaches its title screen or menu |
-| Stunt Pilot | Not yet |
-| Sudoku [480x360] | Starts: reaches its title screen or menu |
-| Sudoku v46 480x320 | Starts: reaches its title screen or menu |
-| Super KO Boxing 2 | Not yet |
-| Terminator Salvation | Not yet (VM stops: vtable index -1 out of range for java.io.ByteArrayInputStrea) |
-| Tetris | Not yet |
-| Tetris (BB9000) | Not yet |
-| Tetris Blockout (90xx) | Not yet |
-| Tetris Blockout 90xx | Not yet |
-| Tetris2520POP | Partly: shows its splash screen |
-| TetrisRevolution | Starts: reaches its title screen or menu |
-| Texas Hold'Em King 2 [480x360] | Starts: reaches its title screen or menu |
-| The Sim 3 | Not yet |
-| TheSimpsonsArcadeGam | Not yet |
-| Threes2048 BB Free | Starts: reaches its title screen or menu |
-| tictactoe | Starts: reaches its title screen or menu |
-| tintin | Starts: reaches its title screen or menu |
-| Tom Clancys 838788 | Not yet |
-| TombRaiderUnderworld 83878588 | Partly: one still screen |
-| Tony Hawk Project 8 | Starts: reaches its title screen or menu |
-| Total Conquest | Starts: reaches its title screen or menu |
-| Tower Bloxx | Not yet |
-| Townsmen6 | Starts: reaches its title screen or menu |
-| ultimate fighter | Starts: reaches its title screen or menu |
-| Where s wally now | Starts: reaches its title screen or menu |
-| Worms2 | Not yet |
-| Zombie Walk | Starts: reaches its title screen or menu |
+| Absolute-Trivia | Starts: reaches its title screen or menu | Absolute-Trivia |
+| Aces of the Luftwaffe 2 | Not yet |  |
+| Aces Traffic Pack 2 | Not yet |  |
+| Addictive Tower | Starts: reaches its title screen or menu | Addictive Tower/Addictive Tower D/Addictive Tower D/Addictive Tower Defense for OS 4.3, 4.5, 4.6, 4.7 ,5.0,man hinh360í-480, 480í-320, 480í-360,ban phim so |
+| Adventures-Of-Aggto | Starts: reaches its title screen or menu | Adventures-Of-Aggto |
+| Age of Empires 3 | Not yet (VM stops: vtable index -1 out of range for java.lang.StringBuffer (33)) |  |
+| Age-of-Empires 2 | Not yet (VM stops: vtable index -1 out of range for java.lang.StringBuffer (33)) |  |
+| Age-of-Heroes-V-Warriors-Way | Not yet |  |
+| AirCraft | Partly: one still screen |  |
+| angelsword | Starts: reaches its title screen or menu | angelsword/angelsword_blackberry |
+| Angry Hunter | Starts: reaches its title screen or menu | Angry Hunter/AngryHunter/AngryHunter |
+| AngryFarm 1.0.86 | Not yet |  |
+| Arkad | Partly: one still screen |  |
+| Arkanoid DX | Not yet |  |
+| Arkanoid Evolution | Partly: one still screen |  |
+| Art of War 2 | Partly: shows its splash screen | Art of War 2/ArtOfWar2_899697/ArtOfWar2_Blackberry_480x360_enArchimobi |
+| Asphalt 4 | Not yet |  |
+| Asphalt 4 Elite Racing [BlackBerry Bold 9000] | Not yet |  |
+| Asphalt 6 | Not yet |  |
+| Asphalt88 83 | Not yet |  |
+| Assassin's Creed 2 | Starts: reaches its title screen or menu | Assassin's Creed 2/Assassin Creed 2/Assassin Creed 2 |
+| Atari-Asteroids 1 | Starts: reaches its title screen or menu | Atari-Asteroids_1/AtariAsteroids |
+| Attack-Breaker-Pro | Starts: reaches its title screen or menu | Attack-Breaker-Pro |
+| Batman 20Begin | Not yet |  |
+| Bejeweled | Not yet |  |
+| bejeweled | Not yet |  |
+| Bermuda81 | Starts: reaches its title screen or menu | Bermuda81 |
+| Bix v1.1.2 Non Touch | Starts: reaches its title screen or menu | Bix  v1.1.2  Non Touch |
+| Black Jack King BBM | Not yet (needs net.rim.blackberry.api.bbm.platform.BBMPlatformApplication) |  |
+| blackberry 2048 | Starts: reaches its title screen or menu | blackberry_2048 |
+| BombSweeper | Starts: reaches its title screen or menu | BombSweeper |
+| Bugs Traffic | Starts: reaches its title screen or menu | Bugs Traffic/Bugs Traffic |
+| Call of Duty - MW - Force Recon (Bold) | Not yet |  |
+| Call-of-Duty-5-Wo #1 | Partly: shows its splash screen | Call-of-Duty-5-Wo_#1/callofduty5_9000 |
+| com uken forcesofwar blackberry | Partly: one still screen |  |
+| Contra4 BB 320x240 | Not yet |  |
+| CrashNBurn | Not yet |  |
+| crazy-penguin | Partly: shows its splash screen | crazy-penguin/CrazyPenguin |
+| cup bomberman 480x360 | Starts: reaches its title screen or menu | cup_bomberman_480x360 |
+| Danger Dash 2 | Not yet |  |
+| Delta Force | Starts: reaches its title screen or menu | Delta Force/Delta Force/Delta Force |
+| Diamond Islands | Starts: reaches its title screen or menu | Diamond Islands |
+| Diamond Twister 2 | Starts: reaches its title screen or menu | Diamond Twister 2/Diamond_Twister_2/Diamond_Twister_2 |
+| Diner Dash 2 [Bold] | Partly: shows its splash screen | Diner Dash 2 [Bold]/Diner Dash 2-Bold |
+| Dinner 2 | Partly: shows its splash screen | Dinner 2 |
+| Dinner Dash | Partly: shows its splash screen | Dinner Dash/Diner Dash 2-Bold |
+| Dog Plumber | Starts: reaches its title screen or menu | Dog Plumber/Dog Plumber/Dog Plumber |
+| DoodleFit | Partly: shows its splash screen | DoodleFit |
+| Dots 1.2 | Not yet |  |
+| Dragon Mania | Starts: reaches its title screen or menu | Dragon Mania/Dragon Mania/Dragon Mania |
+| Egg Toss | Not yet |  |
+| FIFA-Street-3 4 | Partly: one still screen |  |
+| fifa14 | Partly: one still screen |  |
+| Fish Rumble | Starts: reaches its title screen or menu | Fish Rumble/Fish Rumble |
+| Flap Bird | Not yet |  |
+| football 81 | Starts: reaches its title screen or menu | football_81 |
+| FruitNinja2 Full Qwerty | Starts: reaches its title screen or menu | FruitNinja2_Full_Qwerty |
+| Galazer Deluxe [BlackBerry Bold 9900] | Not yet |  |
+| GazilaTaxi | Partly: one still screen |  |
+| Ghost Force | Partly: one still screen |  |
+| Hero of Sparta Bb87 | Partly: one still screen |  |
+| Inca-Code | Starts: reaches its title screen or menu | Inca-Code/IncaCode |
+| Jet Pack Rider | Not yet |  |
+| Kingdoms and Lords | Starts: reaches its title screen or menu | Kingdoms and Lords/kingdoms-and-lords/kingdoms-and-lords |
+| Klondike [480x360] | Not yet |  |
+| LearnToFly | Not yet |  |
+| Marble Madness (bold) | Starts: reaches its title screen or menu | Marble Madness (bold) |
+| Maze | Starts: reaches its title screen or menu | Maze/Maze/Maze |
+| Medieval Combat | Not yet |  |
+| Metal Slug 83 87 88 | Not yet |  |
+| Millionaire09 | Starts: reaches its title screen or menu | Millionaire09 |
+| Milllionaire | Starts: reaches its title screen or menu | Milllionaire |
+| mouse Hunter ON STEROIDS | Partly: one still screen |  |
+| N.O.V.A | Starts: reaches its title screen or menu | N.O.V.A_ |
+| N.O.V.A. 3 | Starts: reaches its title screen or menu | N.O.V.A. 3/N.O.V.A 3/N.O.V.A 3 |
+| Need for Speed Shift (9700) | Not yet |  |
+| need-for-speed-shift-bbos-7 | Not yet |  |
+| Next level pack 2 | Starts: reaches its title screen or menu | Next_level_pack_2 |
+| Next v1.6 | Starts: reaches its title screen or menu | Next v1.6/Next v1.6 |
+| NOVA 87 | Starts: reaches its title screen or menu | NOVA_87/NOVA |
+| Pacman | Starts: reaches its title screen or menu | Pacman |
+| PACMANChampionshipEdition | Partly: one still screen |  |
+| pangolin | Starts: reaches its title screen or menu | pangolin/BlackPangolin_4.1 |
+| Pinball | Starts: reaches its title screen or menu | Pinball |
+| Pipyakas 838887 4.2 | Not yet |  |
+| Pirates 203 | Partly: shows its splash screen | Pirates_203/Pirates 3 |
+| PlantsvsZombies | Starts: reaches its title screen or menu | PlantsvsZombies |
+| platinumsudoku 838788 | Not yet |  |
+| Pokemon Yellow | Starts: reaches its title screen or menu | Pokemon Yellow |
+| PrinceOfPersia 83858788 | Starts: reaches its title screen or menu | PrinceOfPersia_83858788/PrinceOfPersia/princeofpersia |
+| Psychedelic GravityRunner | Starts: reaches its title screen or menu | Psychedelic GravityRunner/Psychedelic GravityRunner |
+| Rainbowsix3 | Starts: reaches its title screen or menu | Rainbowsix3 |
+| RidgeRacerD | Not yet |  |
+| Rollercoaster Rush 99 Tracks (81xx 8220 83xx 87xx 88xx 8900 9000) | Not yet |  |
+| Rollercoaster Rush 99 Tracks (81xx, 8220, 83xx, 87xx, 88xx, 8900, 9000) | Not yet |  |
+| Rubik | Not yet |  |
+| ScoreMobile v1.8 | Not yet (needs net.rim.blackberry.api.messagelist.ApplicationFolderIntegrationConfig) |  |
+| SeaBattle | Starts: reaches its title screen or menu | SeaBattle |
+| Sim City Deluxe | Starts: reaches its title screen or menu | Sim City Deluxe |
+| Sliding Penguin | Starts: reaches its title screen or menu | Sliding Penguin/Sliding Penguin |
+| Snake Deluxe | Starts: reaches its title screen or menu | Snake Deluxe |
+| Snake Deluxe2.0 (alx) | Starts: reaches its title screen or menu | Snake_Deluxe2.0 (alx) |
+| SolaRola28240x32029 | Partly: one still screen |  |
+| solitaire | Not yet |  |
+| sp8ball | Starts: reaches its title screen or menu | sp8ball/sp8ball |
+| Spider Man - Ultimate Power | Starts: reaches its title screen or menu | Spider Man - Ultimate Power/Spider Man Ultimate Power/Spider Man Ultimate Power |
+| Spore | Partly: shows its splash screen | Spore/Spore (BB9000) |
+| Spore (BB9000) | Starts: reaches its title screen or menu | Spore (BB9000) |
+| Street Fighter 2 Champion Edition (81xx, 8220, 83xx, 87xx, 88xx, 8900, 9000) | Starts: reaches its title screen or menu | Street Fighter 2 Champion Edition (81xx, 8220, 83xx, 87xx, 88xx, 8900, 9000) |
+| Stunt Pilot | Not yet |  |
+| Sudoku [480x360] | Starts: reaches its title screen or menu | Sudoku [480x360] |
+| Sudoku v46 480x320 | Starts: reaches its title screen or menu | Sudoku_v46_480x320 |
+| Super KO Boxing 2 | Not yet |  |
+| Terminator Salvation | Not yet (VM stops: vtable index -1 out of range for java.io.ByteArrayInputStrea) |  |
+| Tetris | Not yet |  |
+| Tetris (BB9000) | Not yet |  |
+| Tetris Blockout (90xx) | Not yet |  |
+| Tetris Blockout 90xx | Not yet |  |
+| Tetris2520POP | Partly: shows its splash screen | Tetris2520POP |
+| TetrisRevolution | Starts: reaches its title screen or menu | TetrisRevolution |
+| Texas Hold'Em King 2 [480x360] | Starts: reaches its title screen or menu | Texas Hold'Em King 2 [480x360] |
+| The Sim 3 | Not yet |  |
+| TheSimpsonsArcadeGam | Not yet |  |
+| Threes2048 BB Free | Starts: reaches its title screen or menu | Threes2048_BB_Free |
+| tictactoe | Starts: reaches its title screen or menu | tictactoe/tictactoe |
+| tintin | Starts: reaches its title screen or menu | tintin |
+| Tom Clancys 838788 | Not yet |  |
+| TombRaiderUnderworld 83878588 | Partly: one still screen |  |
+| Tony Hawk Project 8 | Starts: reaches its title screen or menu | Tony Hawk Project 8/Tony Hawk Project 8 |
+| Total Conquest | Starts: reaches its title screen or menu | Total Conquest/Total Conquest/Total Conquest |
+| Tower Bloxx | Not yet |  |
+| Townsmen6 | Starts: reaches its title screen or menu | Townsmen6 |
+| ultimate fighter | Starts: reaches its title screen or menu | ultimate_fighter |
+| Where s wally now | Starts: reaches its title screen or menu | Where_s wally now |
+| Worms2 | Not yet |  |
+| Zombie Walk | Starts: reaches its title screen or menu | Zombie Walk/zombie_walk/zombie_walk |
