@@ -291,7 +291,16 @@ int vm_link(BBVM *vm, BBClass *k) {
         if (!r) continue;
         int found = -1;
         for (int j = 0; j < k->vtsize; j++)
-            if (k->vtable[j] && same_method(vm, k->vtable[j], r)) { found = j; break; }
+            if (k->vtable[j] && same_method(vm, k->vtable[j], r)) {
+                if (k->vtable[j]->cls == k) {
+                    /* two methods of this class differing only in return type (obfuscated) */
+                    char ra[512], rb[512];
+                    vm_sig(vm, k->vtable[j]->mod, k->vtable[j]->type, 0, ra, sizeof ra);
+                    vm_sig(vm, r->mod, r->type, 0, rb, sizeof rb);
+                    if (strcmp(ra, rb)) continue;
+                }
+                found = j; break;
+            }
         if (found < 0) found = k->vtsize++;
         k->vtable[found] = r;
         r->vindex = (int16_t)found;
@@ -320,6 +329,24 @@ BBRoutine *vm_find_method(BBVM *vm, BBClass *k, const char *name, const char *si
             BBRoutine *r = vm_find_method(vm, c->ifaces[i], name, sig);
             if (r) return r;
         }
+    return NULL;
+}
+
+BBRoutine *vm_find_method_ret(BBVM *vm, BBClass *k, const char *name, const char *sig, const char *ret) {
+    for (BBClass *c = k; c; c = c->super) {
+        vm_link(vm, c);
+        BBRoutine **lists[3] = { c->v, c->nv_, c->s };
+        int cnt[3] = { c->nv, c->nnv, c->ns };
+        for (int l = 0; l < 3; l++) for (int i = 0; i < cnt[l]; i++) {
+            BBRoutine *r = lists[l][i];
+            if (!r || strcmp(r->name, name)) continue;
+            char s[512], rt[512];
+            vm_sig(vm, r->mod, r->proto, !r->isStatic || !strcmp(r->name, "<init>"), s, sizeof s);
+            if (strcmp(s, sig)) continue;
+            vm_sig(vm, r->mod, r->type, 0, rt, sizeof rt);
+            if (!strcmp(rt, ret)) return r;
+        }
+    }
     return NULL;
 }
 
@@ -634,10 +661,10 @@ Thread *vm_new_thread(BBVM *vm, ref_t threadObj) {
     Thread *t = calloc(1, sizeof *t);
     t->id = vm->nextTid++;
     t->obj = threadObj;
-    size_t slots = 64 * 1024;
+    size_t slots = 256 * 1024;   /* touched lazily: deep game recursion (The Sims 3) needs room */
     t->stack = calloc(slots, 4);
     t->stackEnd = t->stack + slots;
-    t->maxfr = 1024;
+    t->maxfr = 4096;
     t->fr = calloc(t->maxfr, sizeof *t->fr);
     Thread **pp = &vm->threads;
     while (*pp) pp = &(*pp)->next;
@@ -655,6 +682,6 @@ void vm_free(BBVM *vm) {
     while (vm->threads) { Thread *t = vm->threads; vm->threads = t->next; free(t->stack); free(t->fr); free(t); }
     while (vm->mods) { BBModule *m = vm->mods; vm->mods = m->next; cod_free(m); }
     for (int i = 0; i < vm->ndirs; i++) free(vm->dirs[i]);
-    free(vm->lits);
+    free(vm->lits); free(vm->litPos); free(vm->litText);
     free(vm);
 }

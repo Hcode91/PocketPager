@@ -169,7 +169,7 @@ NAT(inf_decompress) {
         e->zs.next_out = out + n; e->zs.avail_out = (uInt)(cap - n);
         rc = inflate(&e->zs, Z_NO_FLUSH);
         n = cap - e->zs.avail_out;
-        if (rc == Z_STREAM_END || rc < 0 && rc != Z_BUF_ERROR) break;
+        if (rc == Z_STREAM_END || (rc < 0 && rc != Z_BUF_ERROR)) break;
         if (e->zs.avail_in == 0 && e->zs.avail_out > 0) break;   /* chunk used up */
     }
     if (rc == Z_STREAM_END || (rc < 0 && rc != Z_BUF_ERROR)) {

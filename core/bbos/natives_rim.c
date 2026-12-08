@@ -150,6 +150,17 @@ NAT(nop) { UNUSED; return NAT_OK; }
 NAT(cls_false) { UNUSED; ret[0] = 0; return NAT_OK; }
 NAT(ret_true) { UNUSED; ret[0] = 1; return NAT_OK; }
 
+/* InternalServices.isSoftwareCapable(cap): 2 is media streaming, which every
+ * MMAPI player needs (MediaStreamingManager guards realize() with it). Other
+ * capabilities stay off: they switch on services this emulator doesn't have. */
+NAT(sw_capable) {
+    UNUSED;
+    int cap = (int)a[0];
+    if (getenv("BBCAPLOG")) vm_log(vm, "isSoftwareCapable(%d)", cap);
+    ret[0] = cap == 2;
+    return NAT_OK;
+}
+
 /* ---------------- net.rim.vm.Process ---------------- */
 
 NAT(proc_nextProcessId) { UNUSED; ret[0] = (uint32_t)nat_state(vm)->nextPid++; return NAT_OK; }
@@ -740,6 +751,12 @@ const NatEnt kNativesRim[] = {
     { "net.rim.vm.WeakReference.register", nop },
     { "net.rim.device.internal.system.InternalServices.isDeviceDevelopmentBuild", cls_false },
     { "net.rim.device.internal.system.InternalServices.isDateTimeValid", ret_true },
+    /* sound: games create MIDI/ADPCM players and stall when the device says it has none */
+    { "net.rim.device.api.system.Alert.isMIDISupported", ret_true },
+    { "net.rim.device.internal.system.InternalServices.isSoftwareCapable", sw_capable },
+    { "net.rim.device.api.system.Alert.isADPCMSupported", ret_true },
+    { "net.rim.device.api.system.Alert.isAudioSupported", ret_true },
+    { "net.rim.device.api.system.Alert.isBuzzerSupported", ret_true },
     { "net.rim.device.api.system.CodeModuleManager.verifySignature", ret_true },
     { "net.rim.vm.TraceBack.getCallingModules", tb_getCallingModules },
     { "net.rim.vm.TraceBack.getCallingModule", tb_getCallingModule },

@@ -16,8 +16,52 @@
 /* ------------------------------------------------------------------ */
 /* literals                                                            */
 
+static uint32_t lit_hpos(BBModule *m, uint16_t off) {
+    uintptr_t x = (uintptr_t)m * 2654435761u ^ off * 40503u;
+    return (uint32_t)(x ^ (x >> 15));
+}
+static uint32_t lit_htext(Obj *o) {
+    uint32_t h = 2166136261u ^ (uint32_t)o->et * 31u;
+    size_t n = (size_t)o->len * (o->et == BT_CHAR ? 2 : 1);
+    for (size_t i = 0; i < n; i++) h = (h ^ ((uint8_t *)o->d)[i]) * 16777619u;
+    return h;
+}
+static int lit_same_text(Obj *a, Obj *b) {
+    if (a->et != b->et || a->len != b->len) return 0;
+    return !memcmp(a->d, b->d, (size_t)a->len * (a->et == BT_CHAR ? 2 : 1));
+}
+static void lit_rehash(BBVM *vm) {
+    int cap = vm->litHashCap ? vm->litHashCap * 2 : 1024;
+    free(vm->litPos); free(vm->litText);
+    vm->litPos = calloc(cap, sizeof *vm->litPos); vm->litText = calloc(cap, sizeof *vm->litText);
+    vm->litHashCap = cap;
+    for (int i = 0; i < vm->nlits; i++) {
+        uint32_t h = lit_hpos(vm->lits[i].m, vm->lits[i].off) & (cap - 1);
+        while (vm->litPos[h]) h = (h + 1) & (cap - 1);
+        vm->litPos[h] = i + 1;
+        Obj *o = vm_obj(vm, vm->lits[i].r);
+        if (!o) continue;
+        h = lit_htext(o) & (cap - 1);
+        int dup = 0;
+        while (vm->litText[h]) {
+            if (vm->lits[vm->litText[h] - 1].r == vm->lits[i].r) { dup = 1; break; }
+            h = (h + 1) & (cap - 1);
+        }
+        if (!dup) vm->litText[h] = i + 1;
+    }
+}
+
+/* String literals are interned across all modules (Java requires "a" == "a"
+ * in any class); obfuscated games compare state names with ==. */
 ref_t interp_literal(BBVM *vm, BBModule *m, uint16_t off, int unicode) {
-    for (int i = 0; i < vm->nlits; i++) if (vm->lits[i].m == m && vm->lits[i].off == off) return vm->lits[i].r;
+    if (vm->nlits * 2 >= vm->litHashCap) lit_rehash(vm);
+    int cap = vm->litHashCap;
+    uint32_t hp = lit_hpos(m, off) & (cap - 1);
+    while (vm->litPos[hp]) {
+        struct LitEnt *e = &vm->lits[vm->litPos[hp] - 1];
+        if (e->m == m && e->off == off) return e->r;
+        hp = (hp + 1) & (cap - 1);
+    }
     if (off < 4 || off >= m->dataSize) return 0;
     uint32_t hdr = rd32(m->data + off - 4);
     int type = (hdr >> 17) & 0xf;
@@ -36,8 +80,18 @@ ref_t interp_literal(BBVM *vm, BBModule *m, uint16_t off, int unicode) {
     Obj *o = vm_obj(vm, r);
     o->flags |= OF_STRING | OF_PERM;
     o->cls = vm->cString;
+    /* same text already a literal? reuse it */
+    uint32_t ht = lit_htext(o) & (cap - 1);
+    while (vm->litText[ht]) {
+        Obj *p = vm_obj(vm, vm->lits[vm->litText[ht] - 1].r);
+        if (p && lit_same_text(p, o)) { r = vm->lits[vm->litText[ht] - 1].r; break; }
+        ht = (ht + 1) & (cap - 1);
+    }
+    int fresh = !vm->litText[ht];
     if (vm->nlits == vm->caplits) { vm->caplits = vm->caplits ? vm->caplits * 2 : 256; vm->lits = realloc(vm->lits, vm->caplits * sizeof *vm->lits); }
     vm->lits[vm->nlits].m = m; vm->lits[vm->nlits].off = off; vm->lits[vm->nlits].r = r; vm->nlits++;
+    vm->litPos[hp] = vm->nlits;
+    if (fresh) vm->litText[ht] = vm->nlits;
     return r;
 }
 
@@ -340,6 +394,16 @@ static BBRoutine *resolve_member_routine(BBVM *vm, BBModule *m, BBMemberRef *mr,
     char sig[512];
     vm_sig(vm, m, mr->tl, !isStatic || !strcmp(mr->name, "<init>"), sig, sizeof sig);
     BBRoutine *r = vm_find_method(vm, k, mr->name, sig);
+    if (r && mr->tl2) {
+        /* obfuscators overload on return type alone: pick the one whose return type matches */
+        char want[512], have[512];
+        vm_sig(vm, m, mr->tl2, 0, want, sizeof want);
+        vm_sig(vm, r->mod, r->type, 0, have, sizeof have);
+        if (strcmp(want, have)) {
+            BBRoutine *alt = vm_find_method_ret(vm, k, mr->name, sig, want);
+            if (alt) r = alt;
+        }
+    }
     if (!r) {
         r = vm_find_method(vm, k, mr->name, NULL);
         vm_log(vm, "member %s.%s%s: no exact match%s", k->full, mr->name, sig, r ? " (using name)" : "");

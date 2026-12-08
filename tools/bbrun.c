@@ -234,8 +234,10 @@ int main(int argc, char **argv) {
                 } else fprintf(stderr, "launch %s: no application manager\n", lm);
             }
             /* then bring it to the front, as the home screen would */
-            static int fronted;
-            if (lm && launched && !fronted && idleIters > 50) {
+            static int fronted, sinceLaunch;
+            if (launched) sinceLaunch++;
+            /* games that never go idle (busy loading loops) still get brought forward */
+            if (lm && launched && !fronted && (idleIters > 50 || sinceLaunch > 300)) {
                 idleIters = 0;
                 fronted = 1;
                 int pid = -1;

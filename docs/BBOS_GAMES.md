@@ -4,15 +4,15 @@ Results from booting the Bold 9000 (OS 5.0) headlessly with each game, pressing 
 Many games come in several builds; the best result is listed. "Starts" means the game reached its title screen or menu in the test; it does not
 promise every level plays right.
 
-* Starts: 79
-* Partly: 10
-* Not yet: 47
+* Starts: 92
+* Partly: 9
+* Not yet: 35
 
 | Game | Result | Build that worked (under "BlackBerry OS/Games") |
 |---|---|---|
 |  | Not yet |
 | Absolute-Trivia | Starts: reaches its title screen or menu | Absolute-Trivia |
-| Aces of the Luftwaffe 2 | Not yet |  |
+| Aces of the Luftwaffe 2 | Starts: reaches its title screen or menu | Aces of the Luftwaffe 2 (320x240) |
 | Aces Traffic Pack 2 | Not yet |  |
 | Addictive Tower | Starts: reaches its title screen or menu | Addictive Tower/Addictive Tower D/Addictive Tower D/Addictive Tower Defense for OS 4.3, 4.5, 4.6, 4.7 ,5.0,man hinh360í-480, 480í-320, 480í-360,ban phim so |
 | Adventures-Of-Aggto | Starts: reaches its title screen or menu | Adventures-Of-Aggto |
@@ -27,14 +27,14 @@ promise every level plays right.
 | Arkanoid DX | Not yet |  |
 | Arkanoid Evolution | Partly: one still screen |  |
 | Art of War 2 | Partly: stops on its loading bar | Art of War 2/ArtOfWar2_899697/ArtOfWar2_Blackberry_480x360_enArchimobi |
-| Asphalt 4 | Not yet |  |
-| Asphalt 4 Elite Racing [BlackBerry Bold 9000] | Not yet |  |
+| Asphalt 4 | Starts: reaches its title screen or menu | Asphalt4_Bb_Bold |
+| Asphalt 4 Elite Racing [BlackBerry Bold 9000] | Starts: reaches its title screen or menu | Asphalt4_Bb_Bold |
 | Asphalt 6 | Not yet |  |
-| Asphalt88 83 | Not yet |  |
+| Asphalt88 83 | Starts: reaches its title screen or menu | Asphalt4_Bb_83xx_88xx |
 | Assassin's Creed 2 | Starts: reaches its title screen or menu | Assassin's Creed 2/Assassin Creed 2/Assassin Creed 2 |
 | Atari-Asteroids 1 | Starts: reaches its title screen or menu | Atari-Asteroids_1/AtariAsteroids |
 | Attack-Breaker-Pro | Starts: reaches its title screen or menu | Attack-Breaker-Pro |
-| Batman 20Begin | Not yet |  |
+| Batman 20Begin | Starts: reaches its title screen or menu | BatmanBegins |
 | Bejeweled | Not yet |  |
 | bejeweled | Not yet |  |
 | Bermuda81 | Starts: reaches its title screen or menu | Bermuda81 |
@@ -43,14 +43,14 @@ promise every level plays right.
 | blackberry 2048 | Starts: reaches its title screen or menu | blackberry_2048 |
 | BombSweeper | Starts: reaches its title screen or menu | BombSweeper |
 | Bugs Traffic | Starts: reaches its title screen or menu | Bugs Traffic/Bugs Traffic |
-| Call of Duty - MW - Force Recon (Bold) | Not yet |  |
+| Call of Duty - MW - Force Recon (Bold) | Starts: reaches its title screen or menu | Call of Duty - MW - Force Recon (Bold) |
 | Call-of-Duty-5-Wo #1 | Starts: reaches its title screen or menu (slow to load) | Call-of-Duty-5-Wo_#1 |
 | com uken forcesofwar blackberry | Not yet (online game: needs a network connection) |  |
-| Contra4 BB 320x240 | Not yet |  |
+| Contra4 BB 320x240 | Starts: reaches its title screen or menu | Contra4_BB_320x240 |
 | CrashNBurn | Not yet |  |
 | crazy-penguin | Partly: stops on its loading bar | crazy-penguin/CrazyPenguin |
 | cup bomberman 480x360 | Starts: reaches its title screen or menu | cup_bomberman_480x360 |
-| Danger Dash 2 | Not yet |  |
+| Danger Dash 2 | Starts: reaches its title screen or menu | Dangerdash-2.0 |
 | Delta Force | Starts: reaches its title screen or menu | Delta Force/Delta Force/Delta Force |
 | Diamond Islands | Starts: reaches its title screen or menu | Diamond Islands |
 | Diamond Twister 2 | Starts: reaches its title screen or menu | Diamond Twister 2/Diamond_Twister_2/Diamond_Twister_2 |
@@ -76,11 +76,11 @@ promise every level plays right.
 | Jet Pack Rider | Not yet |  |
 | Kingdoms and Lords | Starts: reaches its title screen or menu | Kingdoms and Lords/kingdoms-and-lords/kingdoms-and-lords |
 | Klondike [480x360] | Not yet |  |
-| LearnToFly | Not yet |  |
+| LearnToFly | Starts: reaches its title screen or menu | LearnToFly |
 | Marble Madness (bold) | Starts: reaches its title screen or menu | Marble Madness (bold) |
 | Maze | Starts: reaches its title screen or menu | Maze/Maze/Maze |
 | Medieval Combat | Not yet |  |
-| Metal Slug 83 87 88 | Not yet |  |
+| Metal Slug 83 87 88 | Starts: reaches its title screen or menu | Metal Slug 83 87 88 |
 | Millionaire09 | Starts: reaches its title screen or menu | Millionaire09 |
 | Milllionaire | Starts: reaches its title screen or menu | Milllionaire |
 | mouse Hunter ON STEROIDS | Not yet (needs OpenGL ES 3D graphics) |  |
@@ -123,8 +123,8 @@ promise every level plays right.
 | Stunt Pilot | Not yet |  |
 | Sudoku [480x360] | Starts: reaches its title screen or menu | Sudoku [480x360] |
 | Sudoku v46 480x320 | Starts: reaches its title screen or menu | Sudoku_v46_480x320 |
-| Super KO Boxing 2 | Not yet |  |
-| Terminator Salvation | Partly: one still screen |  |
+| Super KO Boxing 2 | Starts: reaches its title screen or menu | Super KO Boxing 2 |
+| Terminator Salvation | Starts: reaches its title screen or menu | Terminator_Salvation |
 | Tetris | Not yet |  |
 | Tetris (BB9000) | Not yet |  |
 | Tetris Blockout (90xx) | Not yet |  |
@@ -141,7 +141,7 @@ promise every level plays right.
 | TombRaiderUnderworld 83878588 | Starts (click past the sound menu) |  |
 | Tony Hawk Project 8 | Starts: reaches its title screen or menu | Tony Hawk Project 8/Tony Hawk Project 8 |
 | Total Conquest | Starts: reaches its title screen or menu | Total Conquest/Total Conquest/Total Conquest |
-| Tower Bloxx | Not yet |  |
+| Tower Bloxx | Starts: reaches its title screen or menu | Tower Bloxx |
 | Townsmen6 | Starts: reaches its title screen or menu | Townsmen6 |
 | ultimate fighter | Starts: reaches its title screen or menu | ultimate_fighter |
 | Where s wally now | Starts: reaches its title screen or menu | Where_s wally now |

@@ -132,6 +132,7 @@ struct BBVM {
     /* string literal cache: (module, offset) -> ref */
     struct LitEnt { BBModule *m; uint16_t off; ref_t r; } *lits;
     int nlits, caplits;
+    uint32_t *litPos, *litText; int litHashCap; /* hash indexes into lits (index+1) */
 
     /* tracing */
     int trace;
@@ -173,6 +174,7 @@ BBModule *vm_mod_ord(BBVM *vm, BBModule *m, int ord);
 int vm_link(BBVM *vm, BBClass *k);
 int vm_is_subclass(BBClass *k, BBClass *of);
 BBRoutine *vm_find_method(BBVM *vm, BBClass *k, const char *name, const char *sig);
+BBRoutine *vm_find_method_ret(BBVM *vm, BBClass *k, const char *name, const char *sig, const char *ret);
 const char *vm_sig(BBVM *vm, BBModule *m, uint16_t tl, int skipThis, char *buf, size_t n);
 
 /* heap */

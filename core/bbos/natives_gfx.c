@@ -446,6 +446,86 @@ NAT(g_clearR) {
     fill(&c, x + c.tx, y + c.ty, w, h, c.g->d[G_BG] & 0xffffff, 255);
     return NAT_OK;
 }
+/* Graphics.drawPath(x[], y[], types[], colors[], offsets[], filled, closed):
+ * paths of end points (type 0) with quadratic (1) or cubic (2) Bezier control
+ * points, split into sub-paths by offsets[]. Curves are flattened; fills use
+ * an even-odd scanline fill in the current colour (shading colours ignored). */
+#define PATH_MAX_PTS 4096
+static int path_flatten(const int32_t *x, const int32_t *y, const uint8_t *ty, int from, int to,
+                        int *ox, int *oy, int max) {
+    int n = 0;
+    for (int i = from; i < to && n < max; ) {
+        int t = ty ? ty[i] : 0;
+        if (t == 0 || i == from) { ox[n] = x[i]; oy[n] = y[i]; n++; i++; continue; }
+        int px = ox[n - 1], py = oy[n - 1];
+        if (t == 1 && i + 1 < to) {                      /* quadratic: control, end */
+            for (int k = 1; k <= 8 && n < max; k++) {
+                float u = k / 8.0f, v = 1 - u;
+                ox[n] = (int)(v*v*px + 2*v*u*x[i] + u*u*x[i+1]); oy[n] = (int)(v*v*py + 2*v*u*y[i] + u*u*y[i+1]); n++;
+            }
+            i += 2;
+        } else if (t == 2 && i + 2 < to) {               /* cubic: control, control, end */
+            for (int k = 1; k <= 12 && n < max; k++) {
+                float u = k / 12.0f, v = 1 - u;
+                ox[n] = (int)(v*v*v*px + 3*v*v*u*x[i] + 3*v*u*u*x[i+1] + u*u*u*x[i+2]);
+                oy[n] = (int)(v*v*v*py + 3*v*v*u*y[i] + 3*v*u*u*y[i+1] + u*u*u*y[i+2]); n++;
+            }
+            i += 3;
+        } else { ox[n] = x[i]; oy[n] = y[i]; n++; i++; }
+    }
+    return n;
+}
+
+static int cmp_int(const void *a, const void *b) { return *(const int *)a - *(const int *)b; }
+
+NAT(g_drawPath) {
+    UNUSED; GC(c);
+    Obj *xo = vm_obj(vm, a[1]), *yo = vm_obj(vm, a[2]), *to = vm_obj(vm, a[3]), *oo = vm_obj(vm, a[5]);
+    int filled = (int)a[6], closed = (int)a[7];
+    if (!xo || !yo) return NAT_OK;
+    int npts = (int)(xo->len < yo->len ? xo->len : yo->len);
+    const int32_t *X = (const int32_t *)xo->d, *Y = (const int32_t *)yo->d;
+    const uint8_t *T = to && to->len >= (uint32_t)npts ? (const uint8_t *)to->d : NULL;
+    int nsub = oo ? (int)oo->len : 1;
+    static int fx[PATH_MAX_PTS], fy[PATH_MAX_PTS], xs[PATH_MAX_PTS];
+    static int sub[64];
+    int total = 0, ns = 0;
+    for (int s2 = 0; s2 < nsub && ns < 63; s2++) {
+        int from = oo ? (int)((const int32_t *)oo->d)[s2] : 0;
+        int end = oo && s2 + 1 < nsub ? (int)((const int32_t *)oo->d)[s2 + 1] : npts;
+        if (from < 0 || end > npts || from >= end) continue;
+        sub[ns++] = total;
+        total += path_flatten(X, Y, T, from, end, fx + total, fy + total, PATH_MAX_PTS - total);
+    }
+    sub[ns] = total;
+    if (!filled) {
+        for (int s2 = 0; s2 < ns; s2++) {
+            int b0 = sub[s2], b1 = sub[s2 + 1];
+            for (int i = b0; i + 1 < b1; i++) line(&c, fx[i] + c.tx, fy[i] + c.ty, fx[i+1] + c.tx, fy[i+1] + c.ty, c.color, c.alpha);
+            if (closed && b1 - b0 > 2) line(&c, fx[b1-1] + c.tx, fy[b1-1] + c.ty, fx[b0] + c.tx, fy[b0] + c.ty, c.color, c.alpha);
+        }
+        return NAT_OK;
+    }
+    int ymin = 1 << 30, ymax = -(1 << 30);
+    for (int i = 0; i < total; i++) { if (fy[i] < ymin) ymin = fy[i]; if (fy[i] > ymax) ymax = fy[i]; }
+    for (int yy = ymin; yy <= ymax; yy++) {
+        int n = 0; float sy = yy + 0.5f;
+        for (int s2 = 0; s2 < ns; s2++) {
+            int b0 = sub[s2], b1 = sub[s2 + 1];
+            for (int i = b0; i < b1 && n < PATH_MAX_PTS; i++) {
+                int j = i + 1 < b1 ? i + 1 : b0;           /* fills are always closed */
+                float y0 = fy[i], y1 = fy[j];
+                if ((y0 <= sy && y1 > sy) || (y1 <= sy && y0 > sy))
+                    xs[n++] = (int)(fx[i] + (sy - y0) * (fx[j] - fx[i]) / (y1 - y0) + 0.5f);
+            }
+        }
+        qsort(xs, n, sizeof *xs, cmp_int);
+        for (int k = 0; k + 1 < n; k += 2)
+            if (xs[k+1] > xs[k]) fill(&c, xs[k] + c.tx, yy + c.ty, xs[k+1] - xs[k], 1, c.color, c.alpha);
+    }
+    return NAT_OK;
+}
+
 NAT(g_drawLine) { UNUSED; GC(c); line(&c, (int)a[1] + c.tx, (int)a[2] + c.ty, (int)a[3] + c.tx, (int)a[4] + c.ty, c.color, c.alpha); return NAT_OK; }
 NAT(g_drawPoint) { UNUSED; GC(c); plot(&c, (int)a[1] + c.tx, (int)a[2] + c.ty, c.color, c.alpha); return NAT_OK; }
 NAT(g_fillRoundRect) { UNUSED; GC(c); round_rect(&c, (int)a[1] + c.tx, (int)a[2] + c.ty, (int)a[3], (int)a[4], (int)a[5], (int)a[6], 1, c.color, c.alpha); return NAT_OK; }
@@ -915,6 +995,7 @@ const NatEnt kNativesGfx[] = {
     { "net.rim.device.api.ui.Graphics.clear(IIII)", g_clear4 },
     { "net.rim.device.api.ui.Graphics.clear(Lnet.rim.device.api.ui.XYRect;)", g_clearR },
     { "net.rim.device.api.ui.Graphics.drawLine", g_drawLine },
+    { "net.rim.device.api.ui.Graphics.drawPath", g_drawPath },
     { "net.rim.device.api.ui.Graphics.drawPoint", g_drawPoint },
     { "net.rim.device.api.ui.Graphics.fillRoundRect", g_fillRoundRect },
     { "net.rim.device.api.ui.Graphics.drawRoundRect", g_drawRoundRect },
