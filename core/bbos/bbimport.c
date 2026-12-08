@@ -23,6 +23,7 @@ typedef struct Imp {
     char *err; size_t errn;
     int written;
     char *names; size_t namesn;   /* applications found: names without a -N suffix, comma separated */
+    char others[2048];            /* such modules without a main(): libraries, used if nothing has one */
 } Imp;
 
 static uint16_t r16(const uint8_t *p) { return (uint16_t)(p[0] | p[1] << 8); }
@@ -58,6 +59,32 @@ static int cod_selfname(const uint8_t *p, size_t n, char *name, size_t nn) {
     return ok;
 }
 
+/* does the module have a static main() - something the home screen can start? */
+static int cod_has_main(const uint8_t *p, size_t n) {
+    uint8_t *copy = malloc(n);
+    if (!copy) return 1;
+    memcpy(copy, p, n);
+    char e[128];
+    BBModule *m = cod_parse("import", copy, n, e, sizeof e);
+    if (!m) return 1;
+    int found = 0;
+    for (int i = 0; i < m->nroutines && !found; i++)
+        if (m->routines[i].name && !strcmp(m->routines[i].name, "main") && m->routines[i].isStatic) found = 1;
+    cod_free(m);
+    return found;
+}
+
+static void add_name(char *list, size_t listn, const char *name) {
+    size_t l = strlen(list), nl = strlen(name);
+    char key[140], cur[4096];
+    snprintf(key, sizeof key, ",%s,", name);
+    snprintf(cur, sizeof cur, ",%s,", list);
+    if (!strstr(cur, key) && l + nl + 2 < listn) {
+        if (l) strcat(list, ",");
+        strcat(list, name);
+    }
+}
+
 static int write_cod(Imp *im, const char *name, const uint8_t *p, size_t n) {
     char path[1024];
     snprintf(path, sizeof path, "%s/%s.cod", im->outDir, name);
@@ -72,15 +99,10 @@ static int write_cod(Imp *im, const char *name, const uint8_t *p, size_t n) {
     int sibling = dash && dash[1];
     for (const char *p = dash ? dash + 1 : NULL; sibling && p && *p; p++) if (*p < '0' || *p > '9') sibling = 0;
     if (im->names && !sibling) {
-        size_t l = strlen(im->names), nl = strlen(name);
-        char key[140];
-        snprintf(key, sizeof key, ",%s,", name);
-        char cur[4096];
-        snprintf(cur, sizeof cur, ",%s,", im->names);
-        if (!strstr(cur, key) && l + nl + 2 < im->namesn) {
-            if (l) strcat(im->names, ",");
-            strcat(im->names, name);
-        }
+        /* offer only modules that can be started; libraries (no main())
+         * fail to launch. If none has one, offer them all as before. */
+        if (cod_has_main(p, n)) add_name(im->names, im->namesn, name);
+        else add_name(im->others, sizeof im->others, name);
     }
     return 0;
 }
@@ -431,5 +453,6 @@ int bbimport_modules(const char *path, const char *outDir, char *names, size_t n
     free(p);
     if (rc < 0) return -1;
     if (im.written == 0) return fail(&im, "no BlackBerry modules (.cod) found");
+    if (names && namesn && !names[0]) snprintf(names, namesn, "%s", im.others);
     return im.written;
 }

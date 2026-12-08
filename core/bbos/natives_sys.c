@@ -10,6 +10,7 @@
 
 NAT(k_zero) { UNUSED; ret[0] = 0; return NAT_OK; }
 NAT(k_one) { UNUSED; ret[0] = 1; return NAT_OK; }
+NAT(k_networkGprs) { UNUSED; ret[0] = 3; return NAT_OK; }  /* RadioInfo.NETWORK_GPRS */
 NAT(k_nop) { UNUSED; return NAT_OK; }
 NAT(k_hwid) { UNUSED; ret[0] = HW_ID; return NAT_OK; }
 NAT(k_localeGB) { UNUSED; ret[0] = LOCALE_EN_GB; return NAT_OK; }
@@ -36,6 +37,14 @@ const NatEnt kNativesSys[] = {
     { "net.rim.device.internal.i18n.LocaleInternal.getDefaultInputLanguageLocale", k_localeGB },
     { "net.rim.device.internal.i18n.LocaleInternal.getDefaultInputVariantLocale", k_localeGB },
     { "net.rim.device.api.ui.Displays.getNumDisplays", k_one },
+    /* The Bold 9000 is a 3GPP (GSM/UMTS) phone: it supports that radio family
+     * even with no network in reach. With none, RadioInfo.getMCC throws, and
+     * games' ad and statistics code (Flurry, RIM's ad SDK) dies on start-up.
+     * The radio is on (3GPP active, network type GPRS) but has no signal:
+     * connections still fail as before. */
+    { "net.rim.device.api.system.RadioInfo.getSupportedWAFsInternal", k_one },
+    { "net.rim.device.api.system.RadioInfo.getNetworkType", k_networkGprs },
+    { "net.rim.device.api.system.RadioInfo.getActiveWAFs", k_one },
     { "net.rim.device.api.system.Display.getDisplayId", k_zero },
     { "net.rim.device.api.ui.DisplayInstance.getWidth0", k_width },
     { "net.rim.device.api.ui.DisplayInstance.getHeight0", k_height },

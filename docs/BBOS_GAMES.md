@@ -4,16 +4,16 @@ Results from booting the Bold 9000 (OS 5.0) headlessly with each game, pressing 
 Many games come in several builds; the best result is listed. "Starts" means the game reached its title screen or menu in the test; it does not
 promise every level plays right.
 
-* Starts: 115
-* Partly: 3
-* Not yet: 18
+* Starts: 124
+* Partly: 2
+* Not yet: 10
 
 | Game | Result | Build that worked (under "BlackBerry OS/Games") |
 |---|---|---|
 |  | Not yet |
 | Absolute-Trivia | Starts: reaches its title screen or menu | Absolute-Trivia |
 | Aces of the Luftwaffe 2 | Starts: reaches its title screen or menu | Aces of the Luftwaffe 2 (320x240) |
-| Aces Traffic Pack 2 | Not yet |  |
+| Aces Traffic Pack 2 | Starts: reaches its title screen or menu | AcesTrafficPack2 (launch acestrafficpackZZMain) |
 | Addictive Tower | Starts: reaches its title screen or menu | Addictive Tower/Addictive Tower D/Addictive Tower D/Addictive Tower Defense for OS 4.3, 4.5, 4.6, 4.7 ,5.0,man hinh360í-480, 480í-320, 480í-360,ban phim so |
 | Adventures-Of-Aggto | Starts: reaches its title screen or menu | Adventures-Of-Aggto |
 | Age of Empires 3 | Starts: reaches its title screen or menu | Age of Empires 3 |
@@ -26,7 +26,7 @@ promise every level plays right.
 | Arkad | Starts: reaches its title screen or menu (plays) | Arkad |
 | Arkanoid DX | Starts: reaches its title screen or menu | ArkanoidDX28352x416_s60v329 |
 | Arkanoid Evolution | Starts: reaches its title screen or menu | Arkanoid2520Evolution |
-| Art of War 2 | Partly: stops on its loading bar | Art of War 2/ArtOfWar2_899697/ArtOfWar2_Blackberry_480x360_enArchimobi |
+| Art of War 2 | Starts: reaches its title screen or menu | ArtOfWar2_Blackberry_480x360 |
 | Asphalt 4 | Starts: reaches its title screen or menu | Asphalt4_Bb_Bold |
 | Asphalt 4 Elite Racing [BlackBerry Bold 9000] | Starts: reaches its title screen or menu | Asphalt4_Bb_Bold |
 | Asphalt 6 | Not yet |  |
@@ -59,7 +59,7 @@ promise every level plays right.
 | Dinner Dash | Starts: reaches its title screen or menu (slow to load) | Dinner Dash |
 | Dog Plumber | Starts: reaches its title screen or menu | Dog Plumber/Dog Plumber/Dog Plumber |
 | DoodleFit | Starts: reaches its title screen or menu (slow to load) | DoodleFit |
-| Dots 1.2 | Not yet |  |
+| Dots 1.2 | Starts: reaches its title screen or menu | Dots |
 | Dragon Mania | Starts: reaches its title screen or menu | Dragon Mania/Dragon Mania/Dragon Mania |
 | Egg Toss | Starts: reaches its title screen or menu | EggToss_640x480 |
 | FIFA-Street-3 4 | Starts: reaches its title screen or menu (# confirms) | FIFA Street 3 (90xx) |
@@ -68,7 +68,7 @@ promise every level plays right.
 | Flap Bird | Starts: reaches its title screen or menu | FlapBird_640x480 |
 | football 81 | Starts: reaches its title screen or menu | football_81 |
 | FruitNinja2 Full Qwerty | Starts: reaches its title screen or menu | FruitNinja2_Full_Qwerty |
-| Galazer Deluxe [BlackBerry Bold 9900] | Not yet |  |
+| Galazer Deluxe [BlackBerry Bold 9900] | Starts: reaches its title screen or menu | GalazerDeluxe_ES_Blackberry_9900 |
 | GazilaTaxi | Starts (soft keys are letter keys: try I, then X/Y in menus) |  |
 | Ghost Force | Starts (D works in its menu) |  |
 | Hero of Sparta Bb87 | Starts: reaches its title screen or menu | HeroOfSparta_Bb8700 |
@@ -106,7 +106,7 @@ promise every level plays right.
 | RidgeRacerD | Starts: reaches its title screen or menu | RidgeRacerD |
 | Rollercoaster Rush 99 Tracks (81xx 8220 83xx 87xx 88xx 8900 9000) | Starts: reaches its title screen or menu | rollercoasterrush99tracks |
 | Rollercoaster Rush 99 Tracks (81xx, 8220, 83xx, 87xx, 88xx, 8900, 9000) | Starts: reaches its title screen or menu | rollercoasterrush99tracks |
-| Rubik | Not yet |  |
+| Rubik | Not yet: needs OS 6 modules (net_rim_json_org, net_rim_crypto) |  |
 | ScoreMobile v1.8 | Not yet (needs net.rim.blackberry.api.messagelist.ApplicationFolderIntegrationConfig) |  |
 | SeaBattle | Starts: reaches its title screen or menu | SeaBattle |
 | Sim City Deluxe | Starts: reaches its title screen or menu | Sim City Deluxe |
@@ -114,21 +114,21 @@ promise every level plays right.
 | Snake Deluxe | Starts: reaches its title screen or menu | Snake Deluxe |
 | Snake Deluxe2.0 (alx) | Starts: reaches its title screen or menu | Snake_Deluxe2.0 (alx) |
 | SolaRola28240x32029 | Starts: reaches its title screen or menu (number keys, 5 selects) | SolaRola28240x32029 |
-| solitaire | Not yet |  |
+| solitaire | Starts: reaches its title screen or menu | solitaire |
 | sp8ball | Starts: reaches its title screen or menu | sp8ball/sp8ball |
 | Spider Man - Ultimate Power | Starts: reaches its title screen or menu | Spider Man - Ultimate Power/Spider Man Ultimate Power/Spider Man Ultimate Power |
 | Spore | Starts: reaches its title screen or menu | Spore/Spore (BB9000) |
 | Spore (BB9000) | Starts: reaches its title screen or menu | Spore (BB9000) |
 | Street Fighter 2 Champion Edition (81xx, 8220, 83xx, 87xx, 88xx, 8900, 9000) | Starts: reaches its title screen or menu | Street Fighter 2 Champion Edition (81xx, 8220, 83xx, 87xx, 88xx, 8900, 9000) |
-| Stunt Pilot | Not yet |  |
+| Stunt Pilot | Starts: reaches its title screen or menu | StuntPilot |
 | Sudoku [480x360] | Starts: reaches its title screen or menu | Sudoku [480x360] |
 | Sudoku v46 480x320 | Starts: reaches its title screen or menu | Sudoku_v46_480x320 |
 | Super KO Boxing 2 | Starts: reaches its title screen or menu | Super KO Boxing 2 |
 | Terminator Salvation | Starts: reaches its title screen or menu | Terminator_Salvation |
-| Tetris | Not yet |  |
+| Tetris | Starts: reaches its title screen or menu | Tetris (Tetris Blockout build) |
 | Tetris (BB9000) | Not yet |  |
-| Tetris Blockout (90xx) | Not yet |  |
-| Tetris Blockout 90xx | Not yet |  |
+| Tetris Blockout (90xx) | Starts: reaches its title screen or menu | Tetris Blockout (90xx) |
+| Tetris Blockout 90xx | Starts: reaches its title screen or menu | Tetris_Blockout_90xx |
 | Tetris2520POP | Starts: reaches its title screen or menu (slow to load) | Tetris2520POP |
 | TetrisRevolution | Starts: reaches its title screen or menu | TetrisRevolution |
 | Texas Hold'Em King 2 [480x360] | Starts: reaches its title screen or menu | Texas Hold'Em King 2 [480x360] |

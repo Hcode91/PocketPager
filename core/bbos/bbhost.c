@@ -104,26 +104,67 @@ static ref_t app_manager(Thread **lt) {
     return r[0];
 }
 
+/* Launch a module as its home screen icon would. A module can carry several
+ * entry points (application descriptors): ApplicationManager.launch(name)
+ * takes the first, which may be a start-up one with arguments (Aces Traffic
+ * Pack's "icons" only sets home screen icons). With more than one, run the
+ * descriptor that has no arguments; otherwise launch by name as before. */
+int bbh_launch_vm(BBVM *vm, Thread *lt, ref_t am, const char *module) {
+    BBClass *cmm = vm_find_class_anywhere(vm, "net.rim.device.api.system.CodeModuleManager");
+    BBRoutine *getHandle = cmm ? vm_find_method(vm, cmm, "getModuleHandle", "Ljava.lang.String;") : NULL;
+    BBRoutine *getDescs = cmm ? vm_find_method(vm, cmm, "getApplicationDescriptors", "I") : NULL;
+    BBClass *adc = vm_find_class_anywhere(vm, "net.rim.device.api.system.ApplicationDescriptor");
+    BBRoutine *getArgs = adc ? vm_find_method(vm, adc, "getArgs", "") : NULL;
+    BBRoutine *run = vm_find_method(vm, vm_obj(vm, am)->cls, "runApplication", "Lnet.rim.device.api.system.ApplicationDescriptor;");
+    if (getHandle && getDescs && getArgs && run) {
+        uint32_t r[2] = { 0, 0 }, a1[1] = { vm_new_string(vm, module) };
+        if (vm_call(vm, lt, getHandle, a1, 1, r) >= 0 && (int)r[0] > 0) {
+            uint32_t a2[1] = { r[0] };
+            r[0] = 0;
+            Obj *arr = vm_call(vm, lt, getDescs, a2, 1, r) >= 0 ? vm_obj(vm, r[0]) : NULL;
+            if (arr && arr->len > 1) {
+                for (uint32_t i = 0; i < arr->len; i++) {
+                    ref_t d = arr->d[i];
+                    if (!d) continue;
+                    uint32_t a3[1] = { d }, ra[2] = { 0, 0 };
+                    if (vm_call(vm, lt, getArgs, a3, 1, ra) < 0) { lt->pendingEx = 0; lt->nfr = 0; continue; }
+                    Obj *as = vm_obj(vm, ra[0]);
+                    if (as && as->len > 0) continue;
+                    uint32_t a4[2] = { am, d };
+                    int rc = vm_call(vm, lt, run, a4, 2, NULL);
+                    if (rc >= 0) return rc;
+                    lt->pendingEx = 0; lt->nfr = 0;
+                    break;
+                }
+            }
+        } else { lt->pendingEx = 0; lt->nfr = 0; }
+    }
+    BBRoutine *launch = vm_find_method(vm, vm_obj(vm, am)->cls, "launch", "Ljava.lang.String;");
+    uint32_t args[2] = { am, vm_new_string(vm, module) };
+    return launch ? vm_call(vm, lt, launch, args, 2, NULL) : -1;
+}
+
 int bbh_launch(const char *module) {
     if (!g_vm) return -1;
     Thread *lt;
     ref_t m = app_manager(&lt);
     if (!m) return -1;
-    BBRoutine *launch = vm_find_method(g_vm, vm_obj(g_vm, m)->cls, "launch", "Ljava.lang.String;");
-    uint32_t args[2] = { m, vm_new_string(g_vm, module) };
-    return launch ? vm_call(g_vm, lt, launch, args, 2, NULL) : -1;
+    return bbh_launch_vm(g_vm, lt, m, module);
 }
 
 int bbh_pid_of(const char *module) {
     if (!g_vm) return -1;
+    /* the newest process of the module: a module can also have a start-up
+     * entry point that has been running in the background since boot */
+    int best = -1;
     for (Thread *x = g_vm->threads; x; x = x->next)
         if (x->state != TS_DEAD && x->nfr) {
             /* the process's first frame is in the module or one of its siblings (name-N) */
             const char *n = x->fr[0].r->mod->name;
             size_t l = strlen(module);
-            if (!strncmp(n, module, l) && (n[l] == 0 || (n[l] == '-' && n[l + 1] >= '0' && n[l + 1] <= '9'))) return x->procId;
+            if (!strncmp(n, module, l) && (n[l] == 0 || (n[l] == '-' && n[l + 1] >= '0' && n[l + 1] <= '9')) && x->procId > best) best = x->procId;
         }
-    return -1;
+    return best;
 }
 
 int bbh_foreground(const char *module) {

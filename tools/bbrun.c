@@ -20,6 +20,8 @@ static uint64_t virt_now(void *ctx) { (void)ctx; return g_epoch + (uint64_t)g_vm
 /* the VM, kept in a variable that save states carry */
 static BBVM *g_runVm;
 
+int bbh_launch_vm(BBVM *vm, Thread *lt, ref_t am, const char *module);
+
 static void save_screen(const char *out) {
     int w, h, fr;
     const uint16_t *fb = bbgfx_framebuffer(&w, &h, &fr);
@@ -242,9 +244,13 @@ int main(int argc, char **argv) {
                     int rc2 = -9;
                     for (char *sv = NULL, *nm = strtok_r(list, "|", &sv); nm; nm = strtok_r(NULL, "|", &sv)) {
                         uint32_t args[2] = { r[0], vm_new_string(vm, nm) };
-                        rc2 = launch ? vm_call(vm, lt, launch, args, 2, NULL) : -9;
+                        (void)args;
+                        rc2 = launch ? bbh_launch_vm(vm, lt, r[0], nm) : -9;
                         fprintf(stderr, "launch %s -> %d\n", nm, rc2);
                         if (rc2 >= 0) { snprintf(chosen, sizeof chosen, "%s", nm); lm = chosen; setenv("BBLAUNCH", chosen, 1); break; }
+                        /* a failed launch leaves its exception and frames on the
+                         * calling thread: clear them before trying the next one */
+                        lt->pendingEx = 0; lt->nfr = 0; lt->state = TS_READY;
                     }
                 } else fprintf(stderr, "launch %s: no application manager\n", lm);
             }
@@ -257,7 +263,7 @@ int main(int argc, char **argv) {
                 fronted = 1;
                 int pid = -1;
                 for (Thread *x = vm->threads; x; x = x->next)
-                    if (x->state != TS_DEAD && x->nfr && !strncmp(x->fr[0].r->mod->name, lm, strlen(lm))) { pid = x->procId; break; }
+                    if (x->state != TS_DEAD && x->nfr && !strncmp(x->fr[0].r->mod->name, lm, strlen(lm)) && x->procId > pid) pid = x->procId;  /* newest */
                 BBClass *am = vm_find_class_anywhere(vm, "net.rim.device.api.system.ApplicationManager");
                 BBRoutine *get = am ? vm_find_method(vm, am, "getApplicationManager", "") : NULL;
                 Thread *lt = vm_new_thread(vm, 0);

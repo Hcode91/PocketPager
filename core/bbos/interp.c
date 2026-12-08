@@ -432,24 +432,43 @@ static BBClass *member_class(BBVM *vm, BBModule *m, BBMemberRef *mr) {
     return k;
 }
 
-static int field_slot_by_name(BBVM *vm, BBClass *k, const char *name) {
-    for (BBClass *c = k; c; c = c->super) {
-        vm_link(vm, c);
-        for (int i = 0; i < c->nf; i++) if (!strcmp(c->f[i].name, name)) return c->f[i].slot;
-    }
-    return -1;
+/* Obfuscators give several fields of one class the same name when their
+ * types differ: match the reference's type too (want: its signature), and
+ * take the first by name only if none matches. */
+static int field_type_is(BBVM *vm, BBClass *c, BBField *f, const char *want) {
+    if (!want || !*want) return 1;
+    char have[300];
+    vm_sig(vm, c->mod, f->tl, 0, have, sizeof have);
+    return !strcmp(have, want);
 }
 
-static BBField *static_by_name(BBVM *vm, BBClass *k, const char *name, BBClass **owner) {
+static int field_slot_by_name_t(BBVM *vm, BBClass *k, const char *name, const char *want) {
+    int first = -1;
     for (BBClass *c = k; c; c = c->super) {
         vm_link(vm, c);
-        for (int i = 0; i < c->nsf; i++) if (!strcmp(c->sf[i].name, name)) { *owner = c; return &c->sf[i]; }
+        for (int i = 0; i < c->nf; i++) if (!strcmp(c->f[i].name, name)) {
+            if (field_type_is(vm, c, &c->f[i], want)) return c->f[i].slot;
+            if (first < 0) first = c->f[i].slot;
+        }
+    }
+    return first;
+}
+static int field_slot_by_name(BBVM *vm, BBClass *k, const char *name) { return field_slot_by_name_t(vm, k, name, NULL); }
+
+static BBField *static_by_name_t(BBVM *vm, BBClass *k, const char *name, const char *want, BBClass **owner, int exact) {
+    for (BBClass *c = k; c; c = c->super) {
+        vm_link(vm, c);
+        for (int i = 0; i < c->nsf; i++)
+            if (!strcmp(c->sf[i].name, name) && (!exact || field_type_is(vm, c, &c->sf[i], want))) { *owner = c; return &c->sf[i]; }
         for (int j = 0; j < c->nif; j++) if (c->ifaces[j]) {
-            BBField *f = static_by_name(vm, c->ifaces[j], name, owner);
+            BBField *f = static_by_name_t(vm, c->ifaces[j], name, want, owner, exact);
             if (f) return f;
         }
     }
     return NULL;
+}
+static BBField *static_by_name(BBVM *vm, BBClass *k, const char *name, BBClass **owner) {
+    return static_by_name_t(vm, k, name, NULL, owner, 0);
 }
 
 static BBRoutine *routine_in(BBVM *vm, BBModule *m, int mo, uint16_t off) {
@@ -739,7 +758,9 @@ int vm_run_thread(BBVM *vm, Thread *t, long long budget, int baseDepth) {
                 } else if (fx && fx->kind == FX_FIELD) {
                     BBMemberRef *mr = &m->mrefs[fx->idx];
                     BBClass *k = member_class(vm, m, mr);
-                    slot = k ? field_slot_by_name(vm, k, mr->name) : -1;
+                    char want[300];
+                    vm_sig(vm, m, mr->tl, 0, want, sizeof want);
+                    slot = k ? field_slot_by_name_t(vm, k, mr->name, want) : -1;
                 }
                 if (slot < 0) { vm_log(vm, "unresolved field at %s @%u", m->name, in->pc); THROW("java.lang.NoSuchFieldError", m->name); }
                 in->a = slot;
@@ -778,7 +799,13 @@ int vm_run_thread(BBVM *vm, Thread *t, long long budget, int baseDepth) {
                 if ((fx && fx->kind == FX_SFIELD) || imr) {
                     BBMemberRef *mr = imr ? imr : &m->mrefs[fx->idx];
                     BBClass *c = member_class(vm, m, mr), *owner = NULL;
-                    BBField *sf = c ? static_by_name(vm, c, mr->name, &owner) : NULL;
+                    BBField *sf = NULL;
+                    if (c) {
+                        char want[300];
+                        vm_sig(vm, m, mr->tl, 0, want, sizeof want);
+                        sf = static_by_name_t(vm, c, mr->name, want, &owner, 1);
+                        if (!sf) sf = static_by_name(vm, c, mr->name, &owner);
+                    }
                     if (sf) { sm = owner->mod; k = owner; addr = sf->addr; }
                     else vm_log(vm, "unresolved static %s.%s", c ? c->full : "?", mr->name);
                 } else {
@@ -987,6 +1014,12 @@ int vm_run_thread(BBVM *vm, Thread *t, long long budget, int baseDepth) {
             case 0xc1: case 0xc2:
                 if (sp[-1] && !vm_instanceof(vm, sp[-1], k)) {
                     Obj *ob = vm_obj(vm, sp[-1]);
+                    /* a String is a byte or char array on this VM, and RIM's own
+                     * code casts arrays it built to String (URLEncodedFormData) */
+                    if (k == vm->cString && ob && ob->kind == OK_ARRAY && ob->dims == 1 && (ob->et == BT_BYTE || ob->et == BT_CHAR)) {
+                        ob->flags |= OF_STRING; ob->cls = vm->cString;
+                        break;
+                    }
                     char msg[300]; snprintf(msg, sizeof msg, "%s -> %s", ob && ob->cls ? ob->cls->full : "array", k->full);
                     THROW("java.lang.ClassCastException", msg);
                 }
