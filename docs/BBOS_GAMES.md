@@ -4,9 +4,9 @@ Results from booting the Bold 9000 (OS 5.0) headlessly with each game, pressing 
 Many games come in several builds; the best result is listed. "Starts" means the game reached its title screen or menu in the test; it does not
 promise every level plays right.
 
-* Starts: 92
-* Partly: 9
-* Not yet: 35
+* Starts: 102
+* Partly: 8
+* Not yet: 26
 
 | Game | Result | Build that worked (under "BlackBerry OS/Games") |
 |---|---|---|
@@ -18,14 +18,14 @@ promise every level plays right.
 | Adventures-Of-Aggto | Starts: reaches its title screen or menu | Adventures-Of-Aggto |
 | Age of Empires 3 | Starts: reaches its title screen or menu | Age of Empires 3 |
 | Age-of-Empires 2 | Starts: reaches its title screen or menu | Age-of-Empires 2 |
-| Age-of-Heroes-V-Warriors-Way | Not yet |  |
+| Age-of-Heroes-V-Warriors-Way | Starts: reaches its title screen or menu | Age Of Heroes V - Warriors Way |
 | AirCraft | Starts (most letter keys work) |  |
 | angelsword | Starts: reaches its title screen or menu | angelsword/angelsword_blackberry |
 | Angry Hunter | Starts: reaches its title screen or menu | Angry Hunter/AngryHunter/AngryHunter |
 | AngryFarm 1.0.86 | Not yet |  |
 | Arkad | Partly: menu shows but ignores keys |  |
-| Arkanoid DX | Not yet |  |
-| Arkanoid Evolution | Partly: one still screen |  |
+| Arkanoid DX | Starts: reaches its title screen or menu | ArkanoidDX28352x416_s60v329 |
+| Arkanoid Evolution | Starts: reaches its title screen or menu | Arkanoid2520Evolution |
 | Art of War 2 | Partly: stops on its loading bar | Art of War 2/ArtOfWar2_899697/ArtOfWar2_Blackberry_480x360_enArchimobi |
 | Asphalt 4 | Starts: reaches its title screen or menu | Asphalt4_Bb_Bold |
 | Asphalt 4 Elite Racing [BlackBerry Bold 9000] | Starts: reaches its title screen or menu | Asphalt4_Bb_Bold |
@@ -47,8 +47,8 @@ promise every level plays right.
 | Call-of-Duty-5-Wo #1 | Starts: reaches its title screen or menu (slow to load) | Call-of-Duty-5-Wo_#1 |
 | com uken forcesofwar blackberry | Not yet (online game: needs a network connection) |  |
 | Contra4 BB 320x240 | Starts: reaches its title screen or menu | Contra4_BB_320x240 |
-| CrashNBurn | Not yet |  |
-| crazy-penguin | Partly: stops on its loading bar | crazy-penguin/CrazyPenguin |
+| CrashNBurn | Starts: reaches its title screen or menu | CrashNBurn |
+| crazy-penguin | Starts: reaches its title screen or menu | CrazyPenguin |
 | cup bomberman 480x360 | Starts: reaches its title screen or menu | cup_bomberman_480x360 |
 | Danger Dash 2 | Starts: reaches its title screen or menu | Dangerdash-2.0 |
 | Delta Force | Starts: reaches its title screen or menu | Delta Force/Delta Force/Delta Force |
@@ -98,14 +98,14 @@ promise every level plays right.
 | Pipyakas 838887 4.2 | Not yet |  |
 | Pirates 203 | Starts: reaches its title screen or menu (slow to load) | Pirates_203 |
 | PlantsvsZombies | Starts: reaches its title screen or menu | PlantsvsZombies |
-| platinumsudoku 838788 | Not yet |  |
+| platinumsudoku 838788 | Starts: reaches its title screen or menu | platinumsudoku |
 | Pokemon Yellow | Starts: reaches its title screen or menu | Pokemon Yellow |
 | PrinceOfPersia 83858788 | Starts: reaches its title screen or menu | PrinceOfPersia_83858788/PrinceOfPersia/princeofpersia |
 | Psychedelic GravityRunner | Starts: reaches its title screen or menu | Psychedelic GravityRunner/Psychedelic GravityRunner |
 | Rainbowsix3 | Starts: reaches its title screen or menu | Rainbowsix3 |
-| RidgeRacerD | Not yet |  |
-| Rollercoaster Rush 99 Tracks (81xx 8220 83xx 87xx 88xx 8900 9000) | Not yet |  |
-| Rollercoaster Rush 99 Tracks (81xx, 8220, 83xx, 87xx, 88xx, 8900, 9000) | Not yet |  |
+| RidgeRacerD | Starts: reaches its title screen or menu | RidgeRacerD |
+| Rollercoaster Rush 99 Tracks (81xx 8220 83xx 87xx 88xx 8900 9000) | Starts: reaches its title screen or menu | rollercoasterrush99tracks |
+| Rollercoaster Rush 99 Tracks (81xx, 8220, 83xx, 87xx, 88xx, 8900, 9000) | Starts: reaches its title screen or menu | rollercoasterrush99tracks |
 | Rubik | Not yet |  |
 | ScoreMobile v1.8 | Not yet (needs net.rim.blackberry.api.messagelist.ApplicationFolderIntegrationConfig) |  |
 | SeaBattle | Starts: reaches its title screen or menu | SeaBattle |
@@ -132,12 +132,12 @@ promise every level plays right.
 | Tetris2520POP | Starts: reaches its title screen or menu (slow to load) | Tetris2520POP |
 | TetrisRevolution | Starts: reaches its title screen or menu | TetrisRevolution |
 | Texas Hold'Em King 2 [480x360] | Starts: reaches its title screen or menu | Texas Hold'Em King 2 [480x360] |
-| The Sim 3 | Not yet |  |
+| The Sim 3 | Starts: reaches its title screen or menu | TheSims3WorldAdventures |
 | TheSimpsonsArcadeGam | Not yet |  |
 | Threes2048 BB Free | Starts: reaches its title screen or menu | Threes2048_BB_Free |
 | tictactoe | Starts: reaches its title screen or menu | tictactoe/tictactoe |
 | tintin | Starts: reaches its title screen or menu | tintin |
-| Tom Clancys 838788 | Not yet |  |
+| Tom Clancys 838788 | Partly: stops on its legal screen |  |
 | TombRaiderUnderworld 83878588 | Starts (click past the sound menu) |  |
 | Tony Hawk Project 8 | Starts: reaches its title screen or menu | Tony Hawk Project 8/Tony Hawk Project 8 |
 | Total Conquest | Starts: reaches its title screen or menu | Total Conquest/Total Conquest/Total Conquest |
