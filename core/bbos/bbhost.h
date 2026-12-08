@@ -26,6 +26,9 @@ enum { BBH_KEY_ESCAPE = 27, BBH_KEY_ENTER = 10, BBH_KEY_BACKSPACE = 8, BBH_KEY_D
 void bbh_key(int ch, int action, int status);
 void bbh_trackball(int dx, int dy);
 void bbh_click(int down);
+/* touchscreen, in screen pixels (0..479, 0..319) */
+enum { BBH_TOUCH_DOWN = 0, BBH_TOUCH_MOVE = 1, BBH_TOUCH_UP = 2 };
+void bbh_touch(int action, int x, int y);
 
 /* Save states: the whole OS (memory, threads, screen). Loading works in a
  * fresh process or a running one; the file must come from the same build. */

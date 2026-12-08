@@ -691,6 +691,12 @@ NAT(hook_groups_none) {
     ret[0] = vm_new_array(vm, BT_CLASS, k, 1, 0);
     return NAT_OK;
 }
+/* The Bold 9000 has no touchscreen, and games that find one at start-up
+ * change how they play (on-screen buttons, "tap to continue"). Report one
+ * only once the screen has actually been touched, so keyboard games stay as
+ * they are and touch-only games get their taps. */
+int g_bbTouchUsed;
+NAT(hook_touch_supported) { UNUSED; ret[0] = g_bbTouchUsed ? 1 : 0; return NAT_OK; }
 NAT(hook_ioerror) { UNUSED; vm_throw(vm, t, "java.io.IOException", "no radio"); return NAT_THROWN; }
 /* Keypad.map(key, status): the device gets this from the input method's key
  * layout, which apps here never get. Do the Bold's QWERTY by hand: Shift
@@ -724,6 +730,7 @@ static const NatEnt kHooks[] = {
     { "net.rim.blackberry.api.homescreen.HomeScreen.setRolloverIcon", hook_nop },
     { "net.rim.blackberry.api.homescreen.HomeScreen.setName", hook_nop },
     { "net.rim.device.api.system.CodeModuleGroupManager.loadAll", hook_groups_none },
+    { "net.rim.device.api.ui.Touchscreen.isSupported", hook_touch_supported },
     { NULL, NULL }
 };
 

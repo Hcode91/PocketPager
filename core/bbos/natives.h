@@ -42,6 +42,8 @@ static inline void nat_retd(uint32_t *ret, double d) { int64_t v; memcpy(&v, &d,
 static inline unsigned nat_char(const Obj *s, uint32_t i) { return s->et == BT_CHAR ? ((const uint16_t *)s->d)[i] : ((const uint8_t *)s->d)[i]; }
 
 void nat_post_message(BBVM *vm, int device, int event, int sub, int d0, int d1, ref_t o0, ref_t o1);
+/* set once the screen has been touched: from then on the device has a touchscreen */
+extern int g_bbTouchUsed;
 int nat_messages_pending(void);
 
 extern const NatEnt kNativesLang[];

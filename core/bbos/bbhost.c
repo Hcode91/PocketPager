@@ -174,6 +174,33 @@ void bbh_click(int down) {
     nat_post_message(g_vm, DEV_NAV, down ? NAV_CLICK : NAV_UNCLICK, 0, 0x20000000, bbh_uptime(), 0, 0);
 }
 
+void bbh_touch(int action, int x, int y) {
+    if (!g_vm) return;
+    /* device 61; TouchEvent.DOWN 0x3501, UP 0x3502, MOVE 0x3503, CLICK 0x3504,
+     * UNCLICK 0x3505. sub: first point packed y<<12|x; data0: second point
+     * (none); data1: time. Touch BlackBerrys without a press-down screen
+     * (Torch, Bold 9900) also click with every tap: down, click ... unclick,
+     * up - buttons act on the unclick. */
+    if (action < 0 || action > 2) return;
+    g_bbTouchUsed = 1;
+    x = x < 0 ? 0 : x > 479 ? 479 : x;
+    y = y < 0 ? 0 : y > 319 ? 319 : y;
+    int p = (y << 12) | x, t = bbh_uptime();
+    switch (action) {
+    case BBH_TOUCH_DOWN:
+        nat_post_message(g_vm, 61, 0x3501, p, (int)0x80000000, t, 0, 0);
+        nat_post_message(g_vm, 61, 0x3504, p, (int)0x80000000, t, 0, 0);
+        break;
+    case BBH_TOUCH_MOVE:
+        nat_post_message(g_vm, 61, 0x3503, p, (int)0x80000000, t, 0, 0);
+        break;
+    case BBH_TOUCH_UP:
+        nat_post_message(g_vm, 61, 0x3505, p, (int)0x80000000, t, 0, 0);
+        nat_post_message(g_vm, 61, 0x3502, p, (int)0x80000000, t, 0, 0);
+        break;
+    }
+}
+
 /* ------------------------------------------------------------------ */
 /* save states                                                          */
 

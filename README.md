@@ -65,6 +65,11 @@ plays; other built-in games are in progress.
    green/red call keys, Menu, Escape and the QWERTY keyboard (Shift and Alt
    latch for the next key). A gamepad or keyboard works too: D-pad rolls,
    A presses the trackball, B is Escape, Start is Menu.
+   Touching the screen works as a touchscreen, for games made for the touch
+   BlackBerrys. The Bold 9000 has none, so the OS reports one only once the
+   screen has been touched; keyboard games behave as on the real device.
+   Many ported Java games want phone keys: `5` (Alt+D) is fire/select, `#`
+   (Alt+Q) and `*` (Alt+A) often stand in for the soft keys.
 4. **Add apps** takes more `.cod` files or a `.zip` of them.
    [docs/BBOS_GAMES.md](docs/BBOS_GAMES.md) lists which of 137 tested games start.
 5. **Save** / **Load** (top bar while playing) keep four save slots. The

@@ -13,9 +13,12 @@ import android.view.MotionEvent
 import android.view.View
 import kotlin.math.abs
 
-/** The handheld's 480x320 screen, scaled to the view's width. */
+/** The handheld's 480x320 screen, scaled to the view's width. Touching it
+ *  is the touchscreen: down, drag and lift go to the OS in screen pixels. */
 class BbScreenView(context: Context) : View(context) {
     var machine: BbMachine? = null
+    private var lastTx = -1
+    private var lastTy = -1
     private val paint = Paint().apply { isFilterBitmap = true }
     private val frame = Paint().apply { color = Color.BLACK }
     private val dst = Rect()
@@ -30,6 +33,20 @@ class BbScreenView(context: Context) : View(context) {
         val m = machine ?: return
         dst.set(0, 0, width, height)
         synchronized(m.bitmap) { canvas.drawBitmap(m.bitmap, null, dst, paint) }
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    override fun onTouchEvent(e: MotionEvent): Boolean {
+        val m = machine ?: return false
+        if (width <= 0 || height <= 0) return false
+        val x = (e.x * BbNative.SCREEN_W / width).toInt().coerceIn(0, BbNative.SCREEN_W - 1)
+        val y = (e.y * BbNative.SCREEN_H / height).toInt().coerceIn(0, BbNative.SCREEN_H - 1)
+        when (e.actionMasked) {
+            MotionEvent.ACTION_DOWN -> { m.touch(0, x, y); lastTx = x; lastTy = y }
+            MotionEvent.ACTION_MOVE -> if (x != lastTx || y != lastTy) { m.touch(1, x, y); lastTx = x; lastTy = y }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { m.touch(2, x, y); lastTx = -1; lastTy = -1 }
+        }
+        return true
     }
 }
 

@@ -142,4 +142,5 @@ class BbMachine(private val osDir: String) {
     fun key(ch: Int, action: Int, status: Int = 0) = synchronized(lock) { BbNative.key(ch, action, status) }
     fun trackball(dx: Int, dy: Int) = synchronized(lock) { BbNative.trackball(dx, dy) }
     fun click(down: Boolean) = synchronized(lock) { BbNative.click(down) }
+    fun touch(action: Int, x: Int, y: Int) = synchronized(lock) { BbNative.touch(action, x, y) }
 }

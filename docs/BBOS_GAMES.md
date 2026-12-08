@@ -4,8 +4,8 @@ Results from booting the Bold 9000 (OS 5.0) headlessly with each game, pressing 
 Many games come in several builds; the best result is listed. "Starts" means the game reached its title screen or menu in the test; it does not
 promise every level plays right.
 
-* Starts: 111
-* Partly: 7
+* Starts: 113
+* Partly: 5
 * Not yet: 18
 
 | Game | Result | Build that worked (under "BlackBerry OS/Games") |
@@ -62,8 +62,8 @@ promise every level plays right.
 | Dots 1.2 | Not yet |  |
 | Dragon Mania | Starts: reaches its title screen or menu | Dragon Mania/Dragon Mania/Dragon Mania |
 | Egg Toss | Starts: reaches its title screen or menu | EggToss_640x480 |
-| FIFA-Street-3 4 | Partly: one still screen |  |
-| fifa14 | Partly: menu shows but ignores keys |  |
+| FIFA-Street-3 4 | Starts: reaches its title screen or menu (# confirms) | FIFA Street 3 (90xx) |
+| fifa14 | Partly: stops loading (mygame.properties missing from this build) |  |
 | Fish Rumble | Starts: reaches its title screen or menu | Fish Rumble/Fish Rumble |
 | Flap Bird | Starts: reaches its title screen or menu | FlapBird_640x480 |
 | football 81 | Starts: reaches its title screen or menu | football_81 |
@@ -113,7 +113,7 @@ promise every level plays right.
 | Sliding Penguin | Starts: reaches its title screen or menu | Sliding Penguin/Sliding Penguin |
 | Snake Deluxe | Starts: reaches its title screen or menu | Snake Deluxe |
 | Snake Deluxe2.0 (alx) | Starts: reaches its title screen or menu | Snake_Deluxe2.0 (alx) |
-| SolaRola28240x32029 | Partly: one still screen |  |
+| SolaRola28240x32029 | Starts: reaches its title screen or menu (number keys, 5 selects) | SolaRola28240x32029 |
 | solitaire | Not yet |  |
 | sp8ball | Starts: reaches its title screen or menu | sp8ball/sp8ball |
 | Spider Man - Ultimate Power | Starts: reaches its title screen or menu | Spider Man - Ultimate Power/Spider Man Ultimate Power/Spider Man Ultimate Power |

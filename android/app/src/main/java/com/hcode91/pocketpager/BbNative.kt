@@ -41,6 +41,8 @@ object BbNative {
     @JvmStatic external fun key(ch: Int, action: Int, status: Int)
     @JvmStatic external fun trackball(dx: Int, dy: Int)
     @JvmStatic external fun click(down: Boolean)
+    /** Touchscreen: action 0 down, 1 move, 2 up; x/y in screen pixels (480x320). */
+    @JvmStatic external fun touch(action: Int, x: Int, y: Int)
 
     /** Save states: null when it worked, otherwise a message for the user. */
     @JvmStatic external fun saveState(path: String): String?

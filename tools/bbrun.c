@@ -62,6 +62,13 @@ static void post_key(BBVM *vm, int ch) {
     nat_post_message(vm, DEV_KEYPAD, KEY_CHAR, ch, 0, uptime_ms(), 0, 0);
     g_heldKey = ch; g_heldLeft = 15;
 }
+/* touchscreen: device 61, events TouchEvent.DOWN/UP/MOVE; point packed y<<12|x */
+enum { DEV_TOUCH = 61, TOUCH_DOWN = 0x3501, TOUCH_UP = 0x3502, TOUCH_MOVE = 0x3503, TOUCH_NONE = (int)0x80000000 };
+static int g_touchUpLeft, g_touchX, g_touchY;
+static void post_touch(BBVM *vm, int ev, int x, int y) {
+    g_bbTouchUsed = 1;
+    nat_post_message(vm, DEV_TOUCH, ev, (y << 12) | (x & 0xfff), TOUCH_NONE, uptime_ms(), 0, 0);
+}
 static void run_input(BBVM *vm, const char *act) {
     static int nshot;
     if (!strcmp(act, "enter")) post_key(vm, '\n');
@@ -69,6 +76,14 @@ static void run_input(BBVM *vm, const char *act) {
     else if (!strcmp(act, "esc")) post_key(vm, 27);
     else if (!strcmp(act, "menu")) post_key(vm, 0x1002);
     else if (!strcmp(act, "click")) { release_key(vm); post_nav(vm, NAV_CLICK, 0, 0); g_heldKey = 0x10000; g_heldLeft = 15; }
+    else if (!strncmp(act, "tap:", 4)) {
+        /* tap:X:Y - finger down, held a moment, then lifted */
+        int x = 0, y = 0; sscanf(act + 4, "%d:%d", &x, &y);
+        release_key(vm);
+        post_touch(vm, TOUCH_DOWN, x, y);
+        post_touch(vm, 0x3504, x, y);
+        g_touchX = x; g_touchY = y; g_touchUpLeft = 15;
+    }
     else if (!strcmp(act, "up")) post_nav(vm, NAV_MOVE, 0, -1);
     else if (!strcmp(act, "down")) post_nav(vm, NAV_MOVE, 0, 1);
     else if (!strcmp(act, "left")) post_nav(vm, NAV_MOVE, -8, 0);
@@ -261,6 +276,7 @@ int main(int argc, char **argv) {
             if (!inp) inp = getenv("BBINPUT");
             sinceInput++;
             if (g_heldKey >= 0 && --g_heldLeft <= 0) release_key(vm);
+            if (g_touchUpLeft > 0 && --g_touchUpLeft == 0) { post_touch(vm, 0x3505, g_touchX, g_touchY); post_touch(vm, TOUCH_UP, g_touchX, g_touchY); }
             if (inp && *inp && (!lm || fronted)) {
                 /* delays count loop passes: about 10 ms of device time each */
                 int delay = atoi(inp);

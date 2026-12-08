@@ -45,6 +45,7 @@ static struct {
     void (*key)(int ch, int action, int status);
     void (*trackball)(int dx, int dy);
     void (*click)(int down);
+    void (*touch)(int action, int x, int y);
     int (*save)(const char *path, char *err, size_t errn);
     int (*load)(const char *path, char *err, size_t errn);
 } core;
@@ -75,7 +76,7 @@ static int load_core(void) {
     SYM(start, "bbh_start"); SYM(run, "bbh_run"); SYM(booted, "bbh_booted");
     SYM(instructions, "bbh_instructions"); SYM(status, "bbh_status"); SYM(screen, "bbh_screen");
     SYM(launch, "bbh_launch"); SYM(pid_of, "bbh_pid_of"); SYM(foreground, "bbh_foreground");
-    SYM(key, "bbh_key"); SYM(trackball, "bbh_trackball"); SYM(click, "bbh_click");
+    SYM(key, "bbh_key"); SYM(trackball, "bbh_trackball"); SYM(click, "bbh_click"); SYM(touch, "bbh_touch");
     SYM(save, "bbh_save"); SYM(load, "bbh_load");
 #undef SYM
     if (!core.start || !core.run || !core.save || !core.load) {
@@ -185,6 +186,7 @@ JNIEXPORT jint JNICALL FN(pidOf)(JNIEnv *env, jclass c, jstring module) { return
 JNIEXPORT void JNICALL FN(key)(JNIEnv *env, jclass c, jint ch, jint action, jint status) { if (load_core()) core.key(ch, action, status); }
 JNIEXPORT void JNICALL FN(trackball)(JNIEnv *env, jclass c, jint dx, jint dy) { if (load_core()) core.trackball(dx, dy); }
 JNIEXPORT void JNICALL FN(click)(JNIEnv *env, jclass c, jboolean down) { if (load_core()) core.click(down); }
+JNIEXPORT void JNICALL FN(touch)(JNIEnv *env, jclass c, jint action, jint x, jint y) { if (load_core()) core.touch(action, x, y); }
 
 /* ---- save states: null on success, else a message ---- */
 
