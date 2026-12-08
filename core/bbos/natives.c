@@ -60,6 +60,9 @@ NAT(obj_wait) {
     if (!m || m->owner != t) { vm_throw(vm, t, "java.lang.IllegalMonitorStateException", NULL); return NAT_THROWN; }
     if (t->interrupted == 1) { t->interrupted = 0; vm_throw(vm, t, "java.lang.InterruptedException", NULL); return NAT_THROWN; }
     int64_t ms = arg64(a + 1);
+    /* CLDC: a negative timeout is an error, not "forever". Games catch it
+     * and carry on (Pac-Man CE waits with -10 between frames). */
+    if (ms < 0) { vm_throw(vm, t, "java.lang.IllegalArgumentException", "timeout value is negative"); return NAT_THROWN; }
     t->waitCount = m->count;
     m->count = 0; m->owner = NULL;
     t->state = TS_WAIT; t->waitObj = o;
@@ -697,6 +700,37 @@ NAT(hook_groups_none) {
  * they are and touch-only games get their taps. */
 int g_bbTouchUsed;
 NAT(hook_touch_supported) { UNUSED; ret[0] = g_bbTouchUsed ? 1 : 0; return NAT_OK; }
+/* GameCanvas(suppressKeyEvents): MIDP makes it a setting of each canvas, but
+ * the OS keeps one flag that the last GameCanvas constructed sets. A game
+ * that builds its play canvas (suppressing) while its title canvas (not
+ * suppressing) is showing then never gets a key on the title (Arkad).
+ * Remember the flag per canvas and answer for the canvas asking. */
+#define SUPP_MAX 64
+static struct { ref_t canvas; int flag; } g_supp[SUPP_MAX];
+static int g_nsupp, g_suppLast;
+NAT(hook_set_suppress) {
+    UNUSED;
+    int flag = (int)a[0];
+    g_suppLast = flag;
+    ref_t c = t->nfr > 0 ? t->fr[t->nfr - 1].lv[0] : 0;   /* GameCanvas.<init>'s this */
+    if (!c) return NAT_OK;
+    for (int i = 0; i < g_nsupp; i++) if (g_supp[i].canvas == c) { g_supp[i].flag = flag; return NAT_OK; }
+    if (g_nsupp == SUPP_MAX) { memmove(g_supp, g_supp + 1, (SUPP_MAX - 1) * sizeof *g_supp); g_nsupp--; }
+    g_supp[g_nsupp].canvas = c; g_supp[g_nsupp].flag = flag; g_nsupp++;
+    return NAT_OK;
+}
+NAT(hook_get_suppress) {
+    UNUSED;
+    ret[0] = (uint32_t)g_suppLast;
+    /* the caller is a CanvasScreen method: find its canvas among its fields */
+    ref_t self = t->nfr > 0 ? t->fr[t->nfr - 1].lv[0] : 0;
+    Obj *o = vm_obj(vm, self);
+    if (!o || o->kind != OK_INST) return NAT_OK;
+    for (uint32_t s = 0; s < o->len; s++)
+        for (int i = 0; i < g_nsupp; i++)
+            if (o->d[s] && o->d[s] == g_supp[i].canvas) { ret[0] = (uint32_t)g_supp[i].flag; return NAT_OK; }
+    return NAT_OK;
+}
 NAT(hook_ioerror) { UNUSED; vm_throw(vm, t, "java.io.IOException", "no radio"); return NAT_THROWN; }
 /* Keypad.map(key, status): the device gets this from the input method's key
  * layout, which apps here never get. Do the Bold's QWERTY by hand: Shift
@@ -731,6 +765,8 @@ static const NatEnt kHooks[] = {
     { "net.rim.blackberry.api.homescreen.HomeScreen.setName", hook_nop },
     { "net.rim.device.api.system.CodeModuleGroupManager.loadAll", hook_groups_none },
     { "net.rim.device.api.ui.Touchscreen.isSupported", hook_touch_supported },
+    { "net.rim.device.internal.lcdui.Lcdui.setSuppressKeyEvents", hook_set_suppress },
+    { "net.rim.device.internal.lcdui.Lcdui.getSuppressKeyEvents", hook_get_suppress },
     { NULL, NULL }
 };
 

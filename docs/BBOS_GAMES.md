@@ -4,8 +4,8 @@ Results from booting the Bold 9000 (OS 5.0) headlessly with each game, pressing 
 Many games come in several builds; the best result is listed. "Starts" means the game reached its title screen or menu in the test; it does not
 promise every level plays right.
 
-* Starts: 113
-* Partly: 5
+* Starts: 115
+* Partly: 3
 * Not yet: 18
 
 | Game | Result | Build that worked (under "BlackBerry OS/Games") |
@@ -23,7 +23,7 @@ promise every level plays right.
 | angelsword | Starts: reaches its title screen or menu | angelsword/angelsword_blackberry |
 | Angry Hunter | Starts: reaches its title screen or menu | Angry Hunter/AngryHunter/AngryHunter |
 | AngryFarm 1.0.86 | Starts: reaches its title screen or menu | AngryFarm 1.0.86 (launch AngryFarm, not AngryFarmLib) |
-| Arkad | Partly: menu shows but ignores keys |  |
+| Arkad | Starts: reaches its title screen or menu (plays) | Arkad |
 | Arkanoid DX | Starts: reaches its title screen or menu | ArkanoidDX28352x416_s60v329 |
 | Arkanoid Evolution | Starts: reaches its title screen or menu | Arkanoid2520Evolution |
 | Art of War 2 | Partly: stops on its loading bar | Art of War 2/ArtOfWar2_899697/ArtOfWar2_Blackberry_480x360_enArchimobi |
@@ -92,7 +92,7 @@ promise every level plays right.
 | Next v1.6 | Starts: reaches its title screen or menu | Next v1.6/Next v1.6 |
 | NOVA 87 | Starts: reaches its title screen or menu | NOVA_87/NOVA |
 | Pacman | Starts: reaches its title screen or menu | Pacman |
-| PACMANChampionshipEdition | Partly: one still screen |  |
+| PACMANChampionshipEdition | Starts: reaches its title screen or menu | PACMANChampionshipEdition |
 | pangolin | Starts: reaches its title screen or menu | pangolin/BlackPangolin_4.1 |
 | Pinball | Starts: reaches its title screen or menu | Pinball |
 | Pipyakas 838887 4.2 | Not yet |  |
