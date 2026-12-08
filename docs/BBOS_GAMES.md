@@ -4,8 +4,8 @@ Results from booting the Bold 9000 (OS 5.0) headlessly with each game, pressing 
 Many games come in several builds; the best result is listed. "Starts" means the game reached its title screen or menu in the test; it does not
 promise every level plays right.
 
-* Starts: 124
-* Partly: 2
+* Starts: 125
+* Partly: 1
 * Not yet: 10
 
 | Game | Result | Build that worked (under "BlackBerry OS/Games") |
@@ -137,7 +137,7 @@ promise every level plays right.
 | Threes2048 BB Free | Starts: reaches its title screen or menu | Threes2048_BB_Free |
 | tictactoe | Starts: reaches its title screen or menu | tictactoe/tictactoe |
 | tintin | Starts: reaches its title screen or menu | tintin |
-| Tom Clancys 838788 | Partly: stops on its legal screen |  |
+| Tom Clancys 838788 | Starts: reaches its title screen or menu (each intro screen waits for a key) | Tom Clancys |
 | TombRaiderUnderworld 83878588 | Starts (click past the sound menu) |  |
 | Tony Hawk Project 8 | Starts: reaches its title screen or menu | Tony Hawk Project 8/Tony Hawk Project 8 |
 | Total Conquest | Starts: reaches its title screen or menu | Total Conquest/Total Conquest/Total Conquest |
