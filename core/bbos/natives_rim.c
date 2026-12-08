@@ -442,12 +442,14 @@ NAT(tb_getCallingModules) {
 NAT(tb_getCallingModule) {
     UNUSED;
     int d = (int)a[0], i = t->nfr - 2 - d;
+    if (i < 0 && t->nfr > 1) i = 0; /* deeper than the stack: the thread's entry (e.g. main) */
     ret[0] = i >= 0 ? (uint32_t)nat_module_handle(vm, t->fr[i].r->mod->name) : 0;
     return NAT_OK;
 }
 NAT(tb_getCallingModuleName) {
     UNUSED;
     int d = (int)a[0], i = t->nfr - 2 - d;
+    if (i < 0 && t->nfr > 1) i = 0; /* deeper than the stack: the thread's entry (e.g. main) */
     ret[0] = i >= 0 ? vm_new_string(vm, t->fr[i].r->mod->name) : 0;
     return NAT_OK;
 }

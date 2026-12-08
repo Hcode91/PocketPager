@@ -324,14 +324,21 @@ static int unwind(BBVM *vm, Thread *t, int baseDepth) {
         Prep *p = f->p;
         int ip = f->ip < p->n ? f->ip : p->n - 1;
         uint16_t pc = p->ins[ip].pc;
+        /* a frame waiting on a call has ip past the call; a handler whose
+         * range ends right at the call must catch too (games' save code
+         * relies on it). RIM's own modules are left as they were: boot
+         * takes other paths when more of their handlers catch. */
+        uint16_t cpc = (f->inCall && ip > 0 && strncmp(f->r->mod->name, "net_rim", 7)) ? p->ins[ip - 1].pc : 0xffff;
         for (int i = 0; i < p->nex; i++) {
             ExH *h = &p->ex[i];
-            if (pc < h->start || pc >= h->end || h->handler < 0) continue;
+            if (h->handler < 0) continue;
+            if ((pc < h->start || pc >= h->end) && (cpc < h->start || cpc >= h->end)) continue;
             if (!h->cls && !(h->m == 255 && h->c == 255)) h->cls = vm_cls_ref(vm, f->r->mod, h->m, h->c);
             if (h->cls && eo && !vm_instanceof(vm, ex, h->cls)) continue;
             f->sp = f->lv + p->nlocals;
             *f->sp++ = ex;
             f->ip = h->handler;
+            f->inCall = 0;
             t->pendingEx = 0;
             return 1;
         }
@@ -558,7 +565,7 @@ static int do_invoke(BBVM *vm, Thread *t, Frame *f, BBRoutine *r, int nargs) {
         int st = fn(vm, t, args, ret);
         if (st == NAT_BLOCK) return 2;       /* re-run this instruction later */
         if (st == NAT_THROWN) return -1;
-        if (st == NAT_CALLED) { f->sp = args; f->ip++; return 3; }
+        if (st == NAT_CALLED) { f->sp = args; f->ip++; f->inCall = 1; return 3; }
         f->sp = args;
         if (r->ret >= 1) *f->sp++ = ret[0];
         if (r->ret == 2) *f->sp++ = ret[1];
@@ -568,6 +575,7 @@ static int do_invoke(BBVM *vm, Thread *t, Frame *f, BBRoutine *r, int nargs) {
     f->ip++;
     f->sp = args;
     if (!push_frame(vm, t, r, args)) { f->ip--; return -1; }
+    f->inCall = 1;
     return 0;
 }
 
@@ -606,6 +614,7 @@ static const char *mref_desc(BBModule *m, BBMemberRef *mr, char *buf, size_t n) 
 static void trace_str(BBVM *vm, uint32_t v, char *out, size_t n) {
     if ((v & 0xf0000000u) != 0x60000000u) return;
     Obj *o = vm_obj(vm, v);
+    if (o && !(o->flags & OF_STRING) && o->kind == OK_INST && o->cls) { snprintf(out, n, "<%s>", o->cls->name); return; }
     if (!o || !(o->flags & OF_STRING)) return;
     size_t k = 0;
     out[k++] = '"';
@@ -629,6 +638,7 @@ int vm_run_thread(BBVM *vm, Thread *t, long long budget, int baseDepth) {
             continue;
         }
         Ins *in = &f->p->ins[f->ip];
+        f->inCall = 0;
         BBModule *m = f->r->mod;
         uint32_t *sp = f->sp;
         int op = in->op & OPMASK;

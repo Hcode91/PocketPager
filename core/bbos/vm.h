@@ -54,6 +54,7 @@ typedef struct Frame {
     uint8_t clinit;     /* frame is a class initializer */
     uint8_t nativeBase; /* frame where a nested vm_call returns */
     uint8_t tailRet;    /* 1 + slots to return after a tail call */
+    uint8_t inCall;     /* stopped after a call instruction, waiting for it */
     BBClass *initCls;
 } Frame;
 

@@ -4,9 +4,9 @@ Results from booting the Bold 9000 (OS 5.0) headlessly with each game, pressing 
 Many games come in several builds; the best result is listed. "Starts" means the game reached its title screen or menu in the test; it does not
 promise every level plays right.
 
-* Starts: 102
-* Partly: 8
-* Not yet: 26
+* Starts: 111
+* Partly: 7
+* Not yet: 18
 
 | Game | Result | Build that worked (under "BlackBerry OS/Games") |
 |---|---|---|
@@ -22,7 +22,7 @@ promise every level plays right.
 | AirCraft | Starts (most letter keys work) |  |
 | angelsword | Starts: reaches its title screen or menu | angelsword/angelsword_blackberry |
 | Angry Hunter | Starts: reaches its title screen or menu | Angry Hunter/AngryHunter/AngryHunter |
-| AngryFarm 1.0.86 | Not yet |  |
+| AngryFarm 1.0.86 | Starts: reaches its title screen or menu | AngryFarm 1.0.86 (launch AngryFarm, not AngryFarmLib) |
 | Arkad | Partly: menu shows but ignores keys |  |
 | Arkanoid DX | Starts: reaches its title screen or menu | ArkanoidDX28352x416_s60v329 |
 | Arkanoid Evolution | Starts: reaches its title screen or menu | Arkanoid2520Evolution |
@@ -35,8 +35,8 @@ promise every level plays right.
 | Atari-Asteroids 1 | Starts: reaches its title screen or menu | Atari-Asteroids_1/AtariAsteroids |
 | Attack-Breaker-Pro | Starts: reaches its title screen or menu | Attack-Breaker-Pro |
 | Batman 20Begin | Starts: reaches its title screen or menu | BatmanBegins |
-| Bejeweled | Not yet |  |
-| bejeweled | Not yet |  |
+| Bejeweled | Starts: reaches its title screen or menu | Bejeweled |
+| bejeweled | Starts: reaches its title screen or menu | Bejeweled |
 | Bermuda81 | Starts: reaches its title screen or menu | Bermuda81 |
 | Bix v1.1.2 Non Touch | Starts: reaches its title screen or menu | Bix  v1.1.2  Non Touch |
 | Black Jack King BBM | Not yet (needs net.rim.blackberry.api.bbm.platform.BBMPlatformApplication) |  |
@@ -61,21 +61,21 @@ promise every level plays right.
 | DoodleFit | Starts: reaches its title screen or menu (slow to load) | DoodleFit |
 | Dots 1.2 | Not yet |  |
 | Dragon Mania | Starts: reaches its title screen or menu | Dragon Mania/Dragon Mania/Dragon Mania |
-| Egg Toss | Not yet |  |
+| Egg Toss | Starts: reaches its title screen or menu | EggToss_640x480 |
 | FIFA-Street-3 4 | Partly: one still screen |  |
 | fifa14 | Partly: menu shows but ignores keys |  |
 | Fish Rumble | Starts: reaches its title screen or menu | Fish Rumble/Fish Rumble |
-| Flap Bird | Not yet |  |
+| Flap Bird | Starts: reaches its title screen or menu | FlapBird_640x480 |
 | football 81 | Starts: reaches its title screen or menu | football_81 |
 | FruitNinja2 Full Qwerty | Starts: reaches its title screen or menu | FruitNinja2_Full_Qwerty |
 | Galazer Deluxe [BlackBerry Bold 9900] | Not yet |  |
 | GazilaTaxi | Starts (soft keys are letter keys: try I, then X/Y in menus) |  |
 | Ghost Force | Starts (D works in its menu) |  |
-| Hero of Sparta Bb87 | Partly: one still screen |  |
+| Hero of Sparta Bb87 | Starts: reaches its title screen or menu | HeroOfSparta_Bb8700 |
 | Inca-Code | Starts: reaches its title screen or menu | Inca-Code/IncaCode |
-| Jet Pack Rider | Not yet |  |
+| Jet Pack Rider | Starts: reaches its title screen or menu | JetpackRider_640x480 |
 | Kingdoms and Lords | Starts: reaches its title screen or menu | Kingdoms and Lords/kingdoms-and-lords/kingdoms-and-lords |
-| Klondike [480x360] | Not yet |  |
+| Klondike [480x360] | Starts: menu shows, edges cut off (made for 480x360) | Klondike_v46_480x360 |
 | LearnToFly | Starts: reaches its title screen or menu | LearnToFly |
 | Marble Madness (bold) | Starts: reaches its title screen or menu | Marble Madness (bold) |
 | Maze | Starts: reaches its title screen or menu | Maze/Maze/Maze |
@@ -87,7 +87,7 @@ promise every level plays right.
 | N.O.V.A | Starts: reaches its title screen or menu | N.O.V.A_ |
 | N.O.V.A. 3 | Starts: reaches its title screen or menu | N.O.V.A. 3/N.O.V.A 3/N.O.V.A 3 |
 | Need for Speed Shift (9700) | Starts: reaches its title screen or menu | Need for Speed Shift (9700) |
-| need-for-speed-shift-bbos-7 | Not yet |  |
+| need-for-speed-shift-bbos-7 | Not yet: needs OpenGL ES (the 9700 build works) |  |
 | Next level pack 2 | Starts: reaches its title screen or menu | Next_level_pack_2 |
 | Next v1.6 | Starts: reaches its title screen or menu | Next v1.6/Next v1.6 |
 | NOVA 87 | Starts: reaches its title screen or menu | NOVA_87/NOVA |
@@ -133,7 +133,7 @@ promise every level plays right.
 | TetrisRevolution | Starts: reaches its title screen or menu | TetrisRevolution |
 | Texas Hold'Em King 2 [480x360] | Starts: reaches its title screen or menu | Texas Hold'Em King 2 [480x360] |
 | The Sim 3 | Starts: reaches its title screen or menu | TheSims3WorldAdventures |
-| TheSimpsonsArcadeGam | Not yet |  |
+| TheSimpsonsArcadeGam | Starts: reaches its title screen or menu | TheSimpsonsArcadeGam |
 | Threes2048 BB Free | Starts: reaches its title screen or menu | Threes2048_BB_Free |
 | tictactoe | Starts: reaches its title screen or menu | tictactoe/tictactoe |
 | tintin | Starts: reaches its title screen or menu | tintin |

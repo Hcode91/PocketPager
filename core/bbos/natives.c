@@ -683,6 +683,14 @@ NativeFn natives_lookup(BBVM *vm, BBRoutine *r) {
 
 /* Java methods the emulator replaces (high level hooks) */
 NAT(hook_nop) { UNUSED; return NAT_OK; }
+/* CodeModuleGroupManager.loadAll(): no installed module groups here, but
+ * callers loop over the result, so give them an empty array, not null. */
+NAT(hook_groups_none) {
+    UNUSED;
+    BBClass *k = vm_find_class_anywhere(vm, "net.rim.device.api.system.CodeModuleGroup");
+    ret[0] = vm_new_array(vm, BT_CLASS, k, 1, 0);
+    return NAT_OK;
+}
 NAT(hook_ioerror) { UNUSED; vm_throw(vm, t, "java.io.IOException", "no radio"); return NAT_THROWN; }
 /* Keypad.map(key, status): the device gets this from the input method's key
  * layout, which apps here never get. Do the Bold's QWERTY by hand: Shift
@@ -710,6 +718,12 @@ static const NatEnt kHooks[] = {
     /* There is no radio: the IPPP transport's datagram link would recurse
      * through the transport registry forever while opening itself. */
     { "net.rim.device.cldc.io.ippp.IPPPTransportBase.init", hook_ioerror },
+    /* Games are launched directly, not from a home screen entry, so the
+     * home screen has no icon of theirs to change: accept and ignore. */
+    { "net.rim.blackberry.api.homescreen.HomeScreen.updateIcon", hook_nop },
+    { "net.rim.blackberry.api.homescreen.HomeScreen.setRolloverIcon", hook_nop },
+    { "net.rim.blackberry.api.homescreen.HomeScreen.setName", hook_nop },
+    { "net.rim.device.api.system.CodeModuleGroupManager.loadAll", hook_groups_none },
     { NULL, NULL }
 };
 
