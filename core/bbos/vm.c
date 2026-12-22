@@ -165,6 +165,54 @@ BBClass *vm_find_class_anywhere(BBVM *vm, const char *full) {
     return NULL;
 }
 
+/* A class by name wherever it is installed: Class.forName must find classes
+ * of modules nothing has loaded yet. The first miss reads the class list of
+ * every module on the device once; after that a lookup loads just the
+ * family that holds the class. */
+#include <dirent.h>
+BBClass *vm_find_class_installed(BBVM *vm, const char *full) {
+    BBClass *k = vm_find_class_anywhere(vm, full);
+    if (k) return k;
+    if (!vm->classIndex) {
+        SMap *idx = calloc(1, sizeof *idx);
+        for (int i = 0; i < vm->ndirs; i++) {
+            DIR *d = opendir(vm->dirs[i]);
+            if (!d) continue;
+            struct dirent *e;
+            while ((e = readdir(d))) {
+                size_t l = strlen(e->d_name);
+                if (l < 5 || l > 90 || strcmp(e->d_name + l - 4, ".cod")) continue;
+                char path[1024], name[96], base[96], err[128];
+                snprintf(path, sizeof path, "%s/%s", vm->dirs[i], e->d_name);
+                snprintf(name, sizeof name, "%.*s", (int)(l - 4), e->d_name);
+                FILE *fp = fopen(path, "rb");
+                if (!fp) continue;
+                fseek(fp, 0, SEEK_END); long sz = ftell(fp); fseek(fp, 0, SEEK_SET);
+                uint8_t *b = sz > 0 ? calloc(1, (size_t)sz + COD_PAD) : NULL;
+                if (!b || fread(b, 1, (size_t)sz, fp) != (size_t)sz) { free(b); fclose(fp); continue; }
+                fclose(fp);
+                BBModule *m = cod_parse(name, b, (size_t)sz, err, sizeof err);
+                if (!m) { if (vm->trace & 4) vm_log(vm, "class index: %s: %s", name, err); continue; }
+                base_name(name, base, sizeof base);
+                char *fam = NULL;
+                for (int c = 0; c < m->ncls; c++) {
+                    if (!m->cls[c].full || smap_get(idx, m->cls[c].full)) continue;
+                    if (!fam) fam = strdup(base);
+                    smap_put(idx, m->cls[c].full, fam);
+                }
+                cod_free(m);
+            }
+            closedir(d);
+        }
+        vm->classIndex = idx;
+    }
+    const char *fam = smap_get(vm->classIndex, full);
+    if (vm->trace & 4) vm_log(vm, "class index (%d classes): %s -> %s", ((SMap *)vm->classIndex)->n, full, fam ? fam : "none");
+    if (!fam) return NULL;
+    Family *f = vm_family(vm, fam);
+    return f ? smap_get(fam_index(f), full) : NULL;
+}
+
 BBModule *vm_mod_ord(BBVM *vm, BBModule *m, int ord) {
     if (ord == 0) return m;
     if (ord < 0 || ord >= m->nmod) return NULL;

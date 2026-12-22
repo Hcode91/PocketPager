@@ -433,8 +433,24 @@ const BBFixup *cod_fixup_at(BBModule *m, uint16_t off) {
     return NULL;
 }
 
+/* forget the module's decoded names: another module may be given its address */
+static void extra_drop(BBModule *m) {
+    for (ExtraNode **pp = &g_extra; *pp; pp = &(*pp)->next) if ((*pp)->m == m) {
+        ExtraNode *e = *pp;
+        *pp = e->next;
+        NameMap *maps[2] = { &e->x.names, &e->x.raw };
+        for (int k = 0; k < 2; k++) {
+            for (int i = 0; i < maps[k]->cap; i++) if (maps[k]->slots[i].used) free(maps[k]->slots[i].s);
+            free(maps[k]->slots);
+        }
+        free(e);
+        return;
+    }
+}
+
 void cod_free(BBModule *m) {
     if (!m) return;
+    extra_drop(m);
     for (int i = 0; i < m->ncls; i++) {
         BBClass *k = &m->cls[i];
         free(k->full); free(k->f); free(k->sf); free(k->ifs); free(k->v); free(k->nv_); free(k->s);

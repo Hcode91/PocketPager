@@ -291,6 +291,7 @@ NAT(proc_classForName) { /* classForName(String, int handle) */
     BBModule *m = nat_module_by_handle(vm, (int)a[1]);
     BBClass *k = m ? vm_class(vm, m->name, nm) : NULL;
     if (!k) k = vm_find_class_anywhere(vm, nm);
+    if (!k && getenv("BBMODMISS")) vm_log(vm, "class not found: %s (module %d)", nm, (int)a[1]);
     ret[0] = k ? vm_class_obj(vm, k) : 0;
     return NAT_OK;
 }

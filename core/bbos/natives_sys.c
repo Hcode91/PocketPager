@@ -15,6 +15,7 @@ NAT(k_localeGB) { UNUSED; ret[0] = LOCALE_EN_GB; return NAT_OK; }
 NAT(k_width) { UNUSED; ret[0] = (uint32_t)g_bbDev.screenW; return NAT_OK; }
 NAT(k_height) { UNUSED; ret[0] = (uint32_t)g_bbDev.screenH; return NAT_OK; }
 NAT(k_colors) { UNUSED; ret[0] = 65536; return NAT_OK; }
+NAT(k_bitDepth) { UNUSED; ret[0] = g_bbDev.screenW > 480 ? 24 : 16; return NAT_OK; }
 NAT(k_ppm) { UNUSED; ret[0] = (uint32_t)g_bbDev.ppm; return NAT_OK; }   /* ~163 dpi */
 NAT(k_battery) { UNUSED; ret[0] = 100; return NAT_OK; }
 NAT(k_flash) { UNUSED; ret[0] = 1u << 30; return NAT_OK; }
@@ -63,6 +64,7 @@ const NatEnt kNativesSys[] = {
     { "net.rim.device.api.ui.DisplayInstance.getWidth0", k_width },
     { "net.rim.device.api.ui.DisplayInstance.getHeight0", k_height },
     { "net.rim.device.api.ui.DisplayInstance.getNumColorsImpl", k_colors },
+    { "net.rim.device.api.ui.DisplayInstance.getBitDepthImpl", k_bitDepth },
     { "net.rim.device.api.ui.DisplayInstance.getHorizontalResolution0", k_ppm },
     { "net.rim.device.api.ui.DisplayInstance.getVerticalResolution0", k_ppm },
     { "net.rim.device.api.ui.DisplayInstance.isRowwiseImpl", k_one },

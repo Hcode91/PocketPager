@@ -140,6 +140,7 @@ struct BBVM {
     const char *traceFilter;
     uint64_t traceAfter;    /* trace only from this instruction count on */
     int exLog;              /* log handler ranges while unwinding */
+    void *classIndex;       /* class name -> module family, for all installed modules */
     uint32_t tracePcLo, tracePcHi;   /* and only this range of offsets, when set */
     long long icount;
     int fatal;
@@ -168,6 +169,7 @@ void vm_fatal(BBVM *vm, const char *fmt, ...);
 
 /* modules and classes */
 BBModule *vm_module(BBVM *vm, const char *name);
+BBClass *vm_find_class_installed(BBVM *vm, const char *full);
 Family *vm_family(BBVM *vm, const char *name);
 BBClass *vm_class(BBVM *vm, const char *family, const char *fullName);
 BBClass *vm_find_class_anywhere(BBVM *vm, const char *fullName);
