@@ -327,6 +327,8 @@ static int do_msi(Imp *im, const char *msiPath, const char *tmpCab) {
 /* ------------------------------------------------------------------ */
 /* InstallShield setup stream inside the .exe                          */
 
+int bbimport_allow_later_os = 0;
+
 static const uint8_t kIsMagic[14] = { 'I','n','s','t','a','l','l','S','h','i','e','l','d',0 };
 
 /* a real stream header: a sane entry count and a first entry whose name is
@@ -393,6 +395,15 @@ static int do_exe(Imp *im, const char *exe, const char *tmpMsi) {
             uint8_t *buf = malloc(1 << 20);
             uint32_t done = 0;
             int enc = (flags & 6) != 0, blocky = (flags & 4) != 0;
+            /* later installers (OS 6 and 7) also deflate each file */
+            int packed = r32(eh + 280) == 1, zbad = 0;
+            if (packed && !bbimport_allow_later_os) {
+                fclose(o); fclose(f); free(buf);
+                return fail(im, "this installer is for a later BlackBerry OS (6 or 7), which is not supported yet");
+            }
+            uint8_t *zout = packed ? malloc(1 << 20) : NULL;
+            z_stream z; memset(&z, 0, sizeof z);
+            if (packed && inflateInit(&z) != Z_OK) packed = 0;
             while (done < len) {
                 uint32_t k = len - done < (1u << 20) ? len - done : (1u << 20);
                 if (fread(buf, 1, k, f) != k) break;
@@ -401,11 +412,24 @@ static int do_exe(Imp *im, const char *exe, const char *tmpMsi) {
                     uint8_t b = buf[j];
                     buf[j] = (uint8_t)~(key[ki] ^ (uint8_t)((b << 4) | (b >> 4)));
                 }
-                fwrite(buf, 1, k, o);
+                if (packed) {
+                    z.next_in = buf; z.avail_in = k;
+                    while (z.avail_in && !zbad) {
+                        z.next_out = zout; z.avail_out = 1 << 20;
+                        int rc = inflate(&z, Z_NO_FLUSH);
+                        fwrite(zout, 1, (1 << 20) - z.avail_out, o);
+                        if (rc == Z_STREAM_END) { if (z.avail_in) inflateReset(&z); }
+                        else if (rc != Z_OK && rc != Z_BUF_ERROR) zbad = 1;
+                    }
+                    if (zbad) break;
+                }
+                else fwrite(buf, 1, k, o);
                 done += k;
                 progress(im, "Reading the installer", (int)(10ull * done / len));
             }
+            if (zout) { inflateEnd(&z); free(zout); }
             free(buf); fclose(o); fclose(f);
+            if (zbad) return fail(im, "the installer's package cannot be unpacked");
             if (done < len) return fail(im, "the installer is truncated");
             return 0;
         }

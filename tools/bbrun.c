@@ -118,6 +118,8 @@ int main(int argc, char **argv) {
     g_vm = vm;
     if (!getenv("BBREALTIME")) vm->host.nowMs = virt_now;
     vm->traceFilter = getenv("BBTRACE");
+    if (getenv("BBTRACEAFTER")) vm->traceAfter = strtoull(getenv("BBTRACEAFTER"), NULL, 10);
+    if (getenv("BBTRACEPC")) { unsigned lo = 0, hi = 0; if (sscanf(getenv("BBTRACEPC"), "%u-%u", &lo, &hi) == 2) { vm->tracePcLo = lo; vm->tracePcHi = hi; } }
     int i = 1;
     long long budget = 50000000;
     const char *inp = NULL; int sinceInput = 0;   /* locals: a loaded state must not rewind the script */

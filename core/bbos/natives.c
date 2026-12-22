@@ -686,12 +686,47 @@ NativeFn natives_lookup(BBVM *vm, BBRoutine *r) {
 
 /* Java methods the emulator replaces (high level hooks) */
 NAT(hook_nop) { UNUSED; return NAT_OK; }
-/* CodeModuleGroupManager.loadAll(): no installed module groups here, but
- * callers loop over the result, so give them an empty array, not null. */
-NAT(hook_groups_none) {
+/* CodeModuleGroupManager.loadAll(): the device keeps one group per installed
+ * application (its modules and its JAD properties), and games look their own
+ * one up and use it without checking that it is there (EA Tetris). Nothing
+ * is installed that way here, so answer with a group for the calling
+ * application: named after it, holding its modules, with no properties. */
+#define GROUPS_MAX 16
+static struct { int pid; ref_t arr; } g_groups[GROUPS_MAX];
+static int g_ngroups;
+NAT(hook_groups_own) {
     UNUSED;
     BBClass *k = vm_find_class_anywhere(vm, "net.rim.device.api.system.CodeModuleGroup");
-    ret[0] = vm_new_array(vm, BT_CLASS, k, 1, 0);
+    for (int i = 0; i < g_ngroups; i++) if (g_groups[i].pid == t->procId) {
+        Obj *o = vm_obj(vm, g_groups[i].arr);   /* still this VM's array? */
+        if (o && o->cls == k && (o->flags & OF_PERM) && o->len == 1 && vm_obj(vm, o->d[0])) { ret[0] = g_groups[i].arr; return NAT_OK; }
+        g_groups[i].pid = -1;
+    }
+    BBModule *cm = t->nfr > 0 && t->fr[t->nfr - 1].r ? t->fr[t->nfr - 1].r->mod : NULL;
+    BBRoutine *init = k ? vm_find_method(vm, k, "<init>", "Ljava.lang.String;") : NULL;
+    BBRoutine *add = k ? vm_find_method(vm, k, "addModule", "Ljava.lang.String;") : NULL;
+    if (!cm || !init || !add || cm->name[0] == 0 || !strncmp(cm->name, "net_rim", 7)) { ret[0] = vm_new_array(vm, BT_CLASS, k, 1, 0); return NAT_OK; }
+    /* "Game-3" is a sibling of "Game": the group carries the base name */
+    char base[96]; snprintf(base, sizeof base, "%s", cm->name);
+    char *dash = strrchr(base, '-');
+    if (dash && dash[1] && strspn(dash + 1, "0123456789") == strlen(dash + 1)) *dash = 0;
+    ref_t arr = vm_new_array(vm, BT_CLASS, k, 1, 1);
+    Obj *ao = vm_obj(vm, arr);
+    if (!ao) return NAT_OK;
+    ao->flags |= OF_PERM;
+    ref_t g = vm_new_obj(vm, k);
+    ao->d[0] = g;
+    uint32_t args[2] = { g, vm_new_string(vm, base) };
+    if (vm_call(vm, t, init, args, 2, NULL) < 0) { t->pendingEx = 0; vm_obj(vm, arr)->len = 0; ret[0] = arr; return NAT_OK; }
+    size_t bl = strlen(base);
+    for (BBModule *m = vm->mods; m; m = m->next) {
+        if (strncmp(m->name, base, bl) || (m->name[bl] && m->name[bl] != '-')) continue;
+        uint32_t aa[2] = { g, vm_new_string(vm, m->name) };
+        if (vm_call(vm, t, add, aa, 2, NULL) < 0) t->pendingEx = 0;
+    }
+    if (g_ngroups == GROUPS_MAX) { memmove(g_groups, g_groups + 1, (GROUPS_MAX - 1) * sizeof *g_groups); g_ngroups--; }
+    g_groups[g_ngroups].pid = t->procId; g_groups[g_ngroups].arr = arr; g_ngroups++;
+    ret[0] = arr;
     return NAT_OK;
 }
 /* The Bold 9000 has no touchscreen, and games that find one at start-up
@@ -763,7 +798,7 @@ static const NatEnt kHooks[] = {
     { "net.rim.blackberry.api.homescreen.HomeScreen.updateIcon", hook_nop },
     { "net.rim.blackberry.api.homescreen.HomeScreen.setRolloverIcon", hook_nop },
     { "net.rim.blackberry.api.homescreen.HomeScreen.setName", hook_nop },
-    { "net.rim.device.api.system.CodeModuleGroupManager.loadAll", hook_groups_none },
+    { "net.rim.device.api.system.CodeModuleGroupManager.loadAll", hook_groups_own },
     { "net.rim.device.api.ui.Touchscreen.isSupported", hook_touch_supported },
     { "net.rim.device.internal.lcdui.Lcdui.setSuppressKeyEvents", hook_set_suppress },
     { "net.rim.device.internal.lcdui.Lcdui.getSuppressKeyEvents", hook_get_suppress },

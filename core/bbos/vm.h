@@ -138,6 +138,8 @@ struct BBVM {
     /* tracing */
     int trace;
     const char *traceFilter;
+    uint64_t traceAfter;    /* trace only from this instruction count on */
+    uint32_t tracePcLo, tracePcHi;   /* and only this range of offsets, when set */
     long long icount;
     int fatal;
     char fatalMsg[512];

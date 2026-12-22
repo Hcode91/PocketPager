@@ -662,7 +662,7 @@ int vm_run_thread(BBVM *vm, Thread *t, long long budget, int baseDepth) {
         uint32_t *sp = f->sp;
         int op = in->op & OPMASK;
         vm->icount++;
-        if ((vm->trace & 32) || (vm->traceFilter && f->r->cls && strstr(f->r->cls->full, vm->traceFilter)
+        if ((vm->trace & 32) || (vm->traceFilter && vm->icount >= vm->traceAfter && (!vm->tracePcHi || (in->pc >= vm->tracePcLo && in->pc <= vm->tracePcHi)) && f->r->cls && (vm->traceFilter[0] == '=' ? !strcmp(f->r->cls->full, vm->traceFilter + 1) : strstr(f->r->cls->full, vm->traceFilter) != NULL)
                                   && (!getenv("BBTRACEENTER") || !strncmp(cod_op_name(op), "enter", 5))))
         {
             uint32_t v0 = sp > f->lv + f->p->nlocals ? sp[-1] : 0, v1 = sp > f->lv + f->p->nlocals + 1 ? sp[-2] : 0;

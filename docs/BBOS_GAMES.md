@@ -4,9 +4,9 @@ Results from booting the Bold 9000 (OS 5.0) headlessly with each game, pressing 
 Many games come in several builds; the best result is listed. "Starts" means the game reached its title screen or menu in the test; it does not
 promise every level plays right.
 
-* Starts: 125
+* Starts: 128
 * Partly: 1
-* Not yet: 10
+* Not yet: 7
 
 | Game | Result | Build that worked (under "BlackBerry OS/Games") |
 |---|---|---|
@@ -79,15 +79,15 @@ promise every level plays right.
 | LearnToFly | Starts: reaches its title screen or menu | LearnToFly |
 | Marble Madness (bold) | Starts: reaches its title screen or menu | Marble Madness (bold) |
 | Maze | Starts: reaches its title screen or menu | Maze/Maze/Maze |
-| Medieval Combat | Not yet |  |
+| Medieval Combat | Starts: reaches its language screen (this build draws sideways; 5 selects) | Medieval_Combat_ |
 | Metal Slug 83 87 88 | Starts: reaches its title screen or menu | Metal Slug 83 87 88 |
 | Millionaire09 | Starts: reaches its title screen or menu | Millionaire09 |
 | Milllionaire | Starts: reaches its title screen or menu | Milllionaire |
-| mouse Hunter ON STEROIDS | Not yet (needs OpenGL ES 3D graphics) |  |
+| mouse Hunter ON STEROIDS | Not yet: an OS 7 game (needs OpenVG and other OS 7 classes the Bold 9000 does not have) |  |
 | N.O.V.A | Starts: reaches its title screen or menu | N.O.V.A_ |
 | N.O.V.A. 3 | Starts: reaches its title screen or menu | N.O.V.A. 3/N.O.V.A 3/N.O.V.A 3 |
 | Need for Speed Shift (9700) | Starts: reaches its title screen or menu | Need for Speed Shift (9700) |
-| need-for-speed-shift-bbos-7 | Not yet: needs OpenGL ES (the 9700 build works) |  |
+| need-for-speed-shift-bbos-7 | Not yet: an OS 7 game (needs OpenGL ES, which the Bold 9000 does not have; the 9700 build works) |  |
 | Next level pack 2 | Starts: reaches its title screen or menu | Next_level_pack_2 |
 | Next v1.6 | Starts: reaches its title screen or menu | Next v1.6/Next v1.6 |
 | NOVA 87 | Starts: reaches its title screen or menu | NOVA_87/NOVA |
@@ -95,7 +95,7 @@ promise every level plays right.
 | PACMANChampionshipEdition | Starts: reaches its title screen or menu | PACMANChampionshipEdition |
 | pangolin | Starts: reaches its title screen or menu | pangolin/BlackPangolin_4.1 |
 | Pinball | Starts: reaches its title screen or menu | Pinball |
-| Pipyakas 838887 4.2 | Not yet |  |
+| Pipyakas 838887 4.2 | Starts: reaches its title screen or menu (slow to load) | Pipyakas 838887 4.2 |
 | Pirates 203 | Starts: reaches its title screen or menu (slow to load) | Pirates_203 |
 | PlantsvsZombies | Starts: reaches its title screen or menu | PlantsvsZombies |
 | platinumsudoku 838788 | Starts: reaches its title screen or menu | platinumsudoku |
@@ -126,7 +126,7 @@ promise every level plays right.
 | Super KO Boxing 2 | Starts: reaches its title screen or menu | Super KO Boxing 2 |
 | Terminator Salvation | Starts: reaches its title screen or menu | Terminator_Salvation |
 | Tetris | Starts: reaches its title screen or menu | Tetris (Tetris Blockout build) |
-| Tetris (BB9000) | Not yet |  |
+| Tetris (BB9000) | Starts: reaches its title screen or menu | Tetris (BB9000) |
 | Tetris Blockout (90xx) | Starts: reaches its title screen or menu | Tetris Blockout (90xx) |
 | Tetris Blockout 90xx | Starts: reaches its title screen or menu | Tetris_Blockout_90xx |
 | Tetris2520POP | Starts: reaches its title screen or menu (slow to load) | Tetris2520POP |

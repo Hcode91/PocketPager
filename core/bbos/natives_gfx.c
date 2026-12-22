@@ -914,7 +914,10 @@ NAT(g_drawTexturedPath) {
                 }
             }
             if (!in) continue;
-            int64_t u = (x - ox) * dux + (y - oy) * duy, v = (x - ox) * dvx + (y - oy) * dvy;
+            /* sample at the pixel centre, so a mirrored or rotated image
+             * starts on its last column instead of wrapping one round */
+            int64_t u = ((2 * (x - ox) + 1) * dux + (2 * (y - oy) + 1) * duy) >> 1;
+            int64_t v = ((2 * (x - ox) + 1) * dvx + (2 * (y - oy) + 1) * dvy) >> 1;
             int sx = (int)(u >> 16) % src.w, sy = (int)(v >> 16) % src.h;
             if (sx < 0) sx += src.w;
             if (sy < 0) sy += src.h;
