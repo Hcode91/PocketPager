@@ -194,6 +194,15 @@ NAT(h_utf16ToUtf8) { /* (byte[] dst, char[] src, int off, int len) -> bytes */
     Obj *d = vm_obj(vm, a[0]), *s = vm_obj(vm, a[1]);
     if (!d || !s) { vm_throw(vm, t, "java.lang.NullPointerException", NULL); return NAT_THROWN; }
     uint32_t k = 0;
+    {   /* OS 6/7 hands in an empty array and expects it grown to fit */
+        extern int g_bLater; extern void bbg_layout(BBVM *);
+        bbg_layout(vm);
+        if (g_bLater) {
+            uint32_t n = 0;
+            for (uint32_t i = a[2]; i < a[2] + a[3] && i < s->len; i++) { unsigned c = nat_char(s, i); n += c < 0x80 ? 1 : c < 0x800 ? 2 : 3; }
+            if (d->len < n) { resize_array(vm, a[0], n); d = vm_obj(vm, a[0]); s = vm_obj(vm, a[1]); }
+        }
+    }
     uint8_t *o = (uint8_t *)d->d;
     for (uint32_t i = a[2]; i < a[2] + a[3] && i < s->len; i++) {
         unsigned c = nat_char(s, i);
