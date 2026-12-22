@@ -138,24 +138,24 @@ void gles_matrix_mode(unsigned mode) {
     if (mode != GL_MODELVIEW && mode != GL_PROJECTION && mode != GL_TEXTURE) { seterr(GL_INVALID_ENUM); return; }
     G.mmode = mode;
 }
-void gles_load_identity(void) { m_identity(cur_m()); }
-void gles_load_matrix(const float *m) { memcpy(cur_m(), m, 16 * sizeof(float)); }
-void gles_mult_matrix(const float *m) { float *c = cur_m(); m_mul(c, c, m); }
-void gles_push_matrix(void) {
+void gles_load_identity(void) { if (getenv("GLES1_MAT")) fprintf(stderr, "glm: identity mode %x\n", G.mmode); m_identity(cur_m()); }
+void gles_load_matrix(const float *m) { if (getenv("GLES1_MAT")) fprintf(stderr, "glm: load %g %g %g %g\n", m[0], m[5], m[12], m[13]); memcpy(cur_m(), m, 16 * sizeof(float)); }
+void gles_mult_matrix(const float *m) { if (getenv("GLES1_MAT")) fprintf(stderr, "glm: mult %g %g %g %g\n", m[0], m[5], m[12], m[13]); float *c = cur_m(); m_mul(c, c, m); }
+void gles_push_matrix(void) { if (getenv("GLES1_MAT")) fprintf(stderr, "glm: push%s\n", "");
     MStack *s = cur_stack();
     if (s->n >= 31) { seterr(GL_STACK_OVERFLOW); return; }
     memcpy(s->m[s->n + 1], s->m[s->n], 16 * sizeof(float));
     s->n++;
 }
-void gles_pop_matrix(void) {
+void gles_pop_matrix(void) { if (getenv("GLES1_MAT")) fprintf(stderr, "glm: pop%s\n", "");
     MStack *s = cur_stack();
     if (s->n <= 0) { seterr(GL_STACK_UNDERFLOW); return; }
     s->n--;
 }
-void gles_translate(float x, float y, float z) {
+void gles_translate(float x, float y, float z) { if (getenv("GLES1_MAT")) fprintf(stderr, "glm: translate %g %g %g\n", x, y, z);
     float m[16]; m_identity(m); m[12] = x; m[13] = y; m[14] = z; gles_mult_matrix(m);
 }
-void gles_scale(float x, float y, float z) {
+void gles_scale(float x, float y, float z) { if (getenv("GLES1_MAT")) fprintf(stderr, "glm: scale %g %g %g\n", x, y, z);
     float m[16]; m_identity(m); m[0] = x; m[5] = y; m[10] = z; gles_mult_matrix(m);
 }
 void gles_rotate(float deg, float x, float y, float z) {
@@ -309,7 +309,7 @@ void gles_client_state(unsigned arr, int on) {
     default: seterr(GL_INVALID_ENUM);
     }
 }
-void gles_active_texture(unsigned unit) { if (unit >= GL_TEXTURE0 && unit < GL_TEXTURE0 + NUNITS) G.active = (int)(unit - GL_TEXTURE0); else if (unit < GL_TEXTURE0 || unit >= GL_TEXTURE0 + 32) seterr(GL_INVALID_ENUM); }
+void gles_active_texture(unsigned unit) { if (getenv("GLES1_MAT")) fprintf(stderr, "glm: active %x\n", unit); if (unit >= GL_TEXTURE0 && unit < GL_TEXTURE0 + NUNITS) G.active = (int)(unit - GL_TEXTURE0); else if (unit < GL_TEXTURE0 || unit >= GL_TEXTURE0 + 32) seterr(GL_INVALID_ENUM); }
 void gles_client_active_texture(unsigned unit) { if (unit >= GL_TEXTURE0 && unit < GL_TEXTURE0 + NUNITS) G.clientActive = (int)(unit - GL_TEXTURE0); else if (unit < GL_TEXTURE0 || unit >= GL_TEXTURE0 + 32) seterr(GL_INVALID_ENUM); }
 void gles_viewport(int x, int y, int w, int h) { if (w < 0 || h < 0) { seterr(GL_INVALID_VALUE); return; } G.vx = x; G.vy = y; G.vw = w; G.vh = h; }
 void gles_scissor(int x, int y, int w, int h) { if (w < 0 || h < 0) { seterr(GL_INVALID_VALUE); return; } G.sx = x; G.sy = y; G.sw = w; G.sh = h; }
@@ -453,7 +453,7 @@ void gles_buffer_sub_data(unsigned target, size_t off, size_t size, const void *
 int gles_buffer_size(unsigned target) { Buf *b = target_buf(target); return b ? (int)b->n : 0; }
 
 /* ---------------- textures ---------------- */
-void gles_gen_textures(int n, uint32_t *out) {
+void gles_gen_textures(int n, uint32_t *out) { if (getenv("GLES1_MAT")) fprintf(stderr, "glm: gentex %d\n", n);
     for (int i = 0, id = 1; i < n; i++) {
         while (id < MAX_TEX && G.tex[id].used) id++;
         if (id >= MAX_TEX) { out[i] = 0; seterr(GL_OUT_OF_MEMORY); continue; }
@@ -463,7 +463,7 @@ void gles_gen_textures(int n, uint32_t *out) {
         out[i] = (uint32_t)id;
     }
 }
-void gles_delete_textures(int n, const uint32_t *ids) {
+void gles_delete_textures(int n, const uint32_t *ids) { if (getenv("GLES1_MAT")) fprintf(stderr, "glm: deltex %d first %u\n", n, n > 0 ? ids[0] : 0);
     for (int i = 0; i < n; i++) {
         uint32_t id = ids[i];
         if (!id || id >= MAX_TEX || !G.tex[id].used) continue;
@@ -472,7 +472,7 @@ void gles_delete_textures(int n, const uint32_t *ids) {
         for (int u = 0; u < NUNITS; u++) if (G.u[u].bound == id) G.u[u].bound = 0;
     }
 }
-void gles_bind_texture(unsigned target, unsigned id) {
+void gles_bind_texture(unsigned target, unsigned id) { if (getenv("GLES1_MAT")) fprintf(stderr, "glm: bind %x %u (active %d)\n", target, id, G.active);
     if (target != GL_TEXTURE_2D) { seterr(GL_INVALID_ENUM); return; }
     if (id >= MAX_TEX) { seterr(GL_INVALID_VALUE); return; }
     if (id && !G.tex[id].used) {
@@ -1325,14 +1325,22 @@ static void draw_log(const char *what, unsigned mode, int count) {
     if (getenv("GLES1_VERT")) {
         const float *tm = G.texm[0].m[G.texm[0].n], *mv = G.mv.m[G.mv.n];
         fprintf(stderr, "   texm %g %g %g %g | mv %g %g %g %g |", tm[0], tm[5], tm[12], tm[13], mv[0], mv[5], mv[12], mv[13]);
-        for (int i = 0; i < 4; i++) { float p[4] = { 0 }, tc[4] = { 0 }; fetch(va, i, p, 0); fetch(ta, i, tc, 0); fprintf(stderr, " v(%g,%g) t(%g,%g)", p[0], p[1], tc[0], tc[1]); }
+        for (int i = 0; i < (count > 6 ? 16 : 4); i++) { float p[4] = { 0 }, tc[4] = { 0 }; fetch(va, i, p, 0); fetch(ta, i, tc, 0); fprintf(stderr, " v(%g,%g) t(%g,%g)", p[0], p[1], tc[0], tc[1]); }
+        const float *pm = G.proj.m[G.proj.n];
+        fprintf(stderr, " MV[");
+        for (int i = 0; i < 16; i++) fprintf(stderr, "%g ", mv[i]);
+        fprintf(stderr, "] P[");
+        for (int i = 0; i < 16; i++) fprintf(stderr, "%g ", pm[i]);
+        fprintf(stderr, "] sc %d %d,%d %dx%d", G.enScissor, G.sx, G.sy, G.sw, G.sh);
         fprintf(stderr, " wrap %x/%x filt %x\n", G.tex[G.u[0].bound].wrapS, G.tex[G.u[0].bound].wrapT, G.tex[G.u[0].bound].magF);
     }
     const char *dir = getenv("GLES1_DUMP");
-    static unsigned char seen[MAX_TEX];
+    static uint32_t seen[MAX_TEX];
     unsigned id = G.u[0].bound;
-    if (dir && id < MAX_TEX && !seen[id] && G.tex[id].px) {
-        char fn[512]; snprintf(fn, sizeof fn, "%s/tex%u.ppm", dir, id);
+    uint32_t sum = 1;
+    if (dir && id < MAX_TEX && G.tex[id].px) for (size_t i = 0, n = (size_t)G.tex[id].w * (size_t)G.tex[id].h; i < n; i += 7) sum = sum * 31 + G.tex[id].px[i];
+    if (dir && id < MAX_TEX && seen[id] != sum && G.tex[id].px) {
+        char fn[512]; snprintf(fn, sizeof fn, "%s/tex%u_%08x.ppm", dir, id, sum);
         FILE *f = fopen(fn, "wb");
         if (f) {
             const Tex *t = &G.tex[id];
@@ -1343,7 +1351,7 @@ static void draw_log(const char *what, unsigned mode, int count) {
             }
             fclose(f);
         }
-        seen[id] = 1;
+        seen[id] = sum;
     }
 }
 void gles_draw_arrays(unsigned mode, int first, int count) {
@@ -1368,6 +1376,7 @@ void gles_draw_elements(unsigned mode, int count, unsigned type, const void *idx
         ix = b->p + offset; avail = b->n - offset;
     }
     if ((size_t)count * (size_t)isz > avail) count = (int)(avail / (size_t)isz);
+    if (getenv("GLES1_VERT") && count > 6) { fprintf(stderr, "   idx(%d bytes, vbo %u):", isz, G.elemBuf); for (int i = 0; i < 24 && i < count; i++) fprintf(stderr, " %d", isz == 1 ? ix[i] : ix[i * 2] | ix[i * 2 + 1] << 8); fprintf(stderr, "\n"); }
     if (!count || !draw_begin()) return;
     int lo = 0x7fffffff, hi = 0;
     for (int i = 0; i < count; i++) {

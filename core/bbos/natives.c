@@ -483,6 +483,36 @@ NAT(su_compareToIgnoreCase) {
     ret[0] = (uint32_t)cmp_ic(x, y, 1);
     return NAT_OK;
 }
+/* compare(a, offA, lenA, b, offB, lenB, strength, locale, x, y) (OS 6/7):
+ * strength 1 ignores case and accents, 2 ignores case, 3 and up is exact. */
+static unsigned su_fold(unsigned c, int strength) {
+    if (strength >= 3) return c;
+    c = lc(c);
+    if (c >= 0xc0 && c <= 0xde && c != 0xd7) c += 0x20;
+    if (strength == 1 && c >= 0xe0 && c <= 0xff) {
+        static const char base[] = "aaaaaa\0ceeeeiiii\0nooooo\0ouuuuy\0y";
+        if (base[c - 0xe0]) c = (unsigned char)base[c - 0xe0];
+    }
+    return c;
+}
+NAT(su_compare) {
+    UNUSED;
+    Obj *x = need(vm, t, a[0]); if (!x) return NAT_THROWN;
+    Obj *y = need(vm, t, a[3]); if (!y) return NAT_THROWN;
+    uint32_t ox = a[1], nx = a[2], oy = a[4], ny = a[5];
+    if (ox > x->len) ox = x->len;
+    if (nx > x->len - ox) nx = x->len - ox;
+    if (oy > y->len) oy = y->len;
+    if (ny > y->len - oy) ny = y->len - oy;
+    uint32_t n = nx < ny ? nx : ny;
+    int strength = (int)a[6];
+    for (uint32_t i = 0; i < n; i++) {
+        unsigned p = su_fold(schar(x, ox + i), strength), q = su_fold(schar(y, oy + i), strength);
+        if (p != q) { ret[0] = (uint32_t)((int)p - (int)q); return NAT_OK; }
+    }
+    ret[0] = (uint32_t)((int)nx - (int)ny);
+    return NAT_OK;
+}
 NAT(su_isASCII) {
     UNUSED;
     Obj *s = need(vm, t, a[0]); if (!s) return NAT_THROWN;
@@ -641,6 +671,8 @@ const NatEnt kNativesLang[] = {
     { "net.rim.device.api.util.StringUtilities.hashCodeNative", su_hashCodeNative },
     { "net.rim.device.api.util.StringUtilities.indexOf", su_indexOf },
     { "net.rim.device.api.util.StringUtilities.compareToIgnoreCase", su_compareToIgnoreCase },
+    { "net.rim.device.api.util.StringUtilities.compare(Ljava.lang.String;IILjava.lang.String;IIIIII)", su_compare },
+    { "net.rim.device.api.util.StringUtilities.comparePercentEncodedString(Ljava.lang.String;IILjava.lang.String;IIIIII)", su_compare },
     { "net.rim.device.api.util.StringUtilities.compareToHandleSpecialChars", str_compareTo },
     { "net.rim.device.api.util.StringUtilities.isASCII", su_isASCII },
     { "net.rim.device.api.util.StringUtilities.computeHashCode", su_computeHashCode },
