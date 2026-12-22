@@ -139,6 +139,7 @@ struct BBVM {
     int trace;
     const char *traceFilter;
     uint64_t traceAfter;    /* trace only from this instruction count on */
+    int exLog;              /* log handler ranges while unwinding */
     uint32_t tracePcLo, tracePcHi;   /* and only this range of offsets, when set */
     long long icount;
     int fatal;

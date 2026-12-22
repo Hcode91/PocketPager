@@ -345,7 +345,57 @@ NAT(cb_copy) {   /* compress/decompress (byte[], off, len): identity */
     return NAT_OK;
 }
 
+/* NativeAESCTRDRBG (OS 6 and later): the AES-256 counter mode generator of
+ * NIST SP 800-90A, seeded without a derivation function. The context is a
+ * byte[] held in the object's first field: key (32), counter V (16). */
+static void drbg_update(uint8_t *ctx, const uint8_t *data /* 48 or NULL */) {
+    AesKey k; uint8_t tmp[48];
+    aes_setkey(&k, ctx, 32);
+    for (int b = 0; b < 3; b++) {
+        for (int i = 15; i >= 0; i--) if (++ctx[32 + i]) break;
+        aes_encrypt(&k, ctx + 32, tmp + 16 * b);
+    }
+    if (data) for (int i = 0; i < 48; i++) tmp[i] ^= data[i];
+    memcpy(ctx, tmp, 48);
+}
+NAT(drbg_initialize) {   /* static (byte[] entropy, off, len, byte[] personal, off, len) */
+    UNUSED;
+    BBClass *cls = vm_find_class_anywhere(vm, "net.rim.device.api.crypto.NativeAESCTRDRBG");
+    if (!cls) { ret[0] = 0; return NAT_OK; }
+    ref_t cr = vm_new_array(vm, BT_BYTE, NULL, 1, 48);
+    uint8_t seed[48]; memset(seed, 0, sizeof seed);
+    Obj *e = vm_obj(vm, a[0]), *p = vm_obj(vm, a[3]);
+    if (e) for (uint32_t i = 0; i < a[2] && i < 48 && a[1] + i < e->len; i++) seed[i] = ((uint8_t *)e->d)[a[1] + i];
+    else for (int i = 0; i < 48; i++) seed[i] = (uint8_t)rand();
+    if (p) for (uint32_t i = 0; i < a[5] && i < 48 && a[4] + i < p->len; i++) seed[i] ^= ((uint8_t *)p->d)[a[4] + i];
+    drbg_update((uint8_t *)vm_obj(vm, cr)->d, seed);
+    ref_t o = vm_new_obj(vm, cls);
+    vm_obj(vm, o)->d[0] = cr;
+    ret[0] = o;
+    return NAT_OK;
+}
+NAT(drbg_xorBytes) {   /* (byte[] buf, off, len) */
+    UNUSED;
+    Obj *self = vm_obj(vm, a[0]);
+    Obj *c = self ? vm_obj(vm, self->d[0]) : NULL;
+    Obj *buf = vm_obj(vm, a[1]);
+    if (!c || !buf || c->len < 48) { vm_throw(vm, t, "java.lang.NullPointerException", NULL); return NAT_THROWN; }
+    uint8_t *ctx = (uint8_t *)c->d, *p = (uint8_t *)buf->d;
+    uint32_t off = a[2], n = a[3];
+    if (off > buf->len || n > buf->len - off) { vm_throw(vm, t, "java.lang.ArrayIndexOutOfBoundsException", NULL); return NAT_THROWN; }
+    AesKey k; uint8_t blk[16];
+    aes_setkey(&k, ctx, 32);
+    for (uint32_t i = 0; i < n; i++) {
+        if (i % 16 == 0) { for (int j = 15; j >= 0; j--) if (++ctx[32 + j]) break; aes_encrypt(&k, ctx + 32, blk); }
+        p[off + i] ^= blk[i % 16];
+    }
+    drbg_update(ctx, NULL);
+    return NAT_OK;
+}
+
 const NatEnt kNativesCrypto[] = {
+    { "net.rim.device.api.crypto.NativeAESCTRDRBG.initialize", drbg_initialize },
+    { "net.rim.device.api.crypto.NativeAESCTRDRBG.xorBytes", drbg_xorBytes },
     { "net.rim.device.internal.crypto.CryptoBlockNatives.encrypt", cb_encrypt },
     { "net.rim.device.internal.crypto.CryptoBlockNatives.decrypt", cb_decrypt },
     { "net.rim.device.internal.crypto.CryptoBlockNatives.compressEncrypt", cb_compressEncrypt },

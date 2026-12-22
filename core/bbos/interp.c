@@ -329,6 +329,14 @@ static int unwind(BBVM *vm, Thread *t, int baseDepth) {
          * relies on it). RIM's own modules are left as they were: boot
          * takes other paths when more of their handlers catch. */
         uint16_t cpc = (f->inCall && ip > 0 && strncmp(f->r->mod->name, "net_rim", 7)) ? p->ins[ip - 1].pc : 0xffff;
+        /* OS 6 and 7 do rely on it in their own modules: the theme reader
+         * stops its parser with an exception caught exactly this way. */
+        {
+            extern int g_bLater; extern void bbg_layout(BBVM *);
+            bbg_layout(vm);
+            if (g_bLater && f->inCall && ip > 0) cpc = p->ins[ip - 1].pc;
+        }
+        if (vm->exLog && p->nex) { char b[400]; int n = snprintf(b, sizeof b, "unwind %s.%s pc %u call %u inCall %d:", f->r->cls ? f->r->cls->full : "?", f->r->name ? f->r->name : "?", pc, ip > 0 ? p->ins[ip - 1].pc : 0, f->inCall); for (int i = 0; i < p->nex && n < 360; i++) { BBClass *hk = (p->ex[i].m == 255 && p->ex[i].c == 255) ? NULL : vm_cls_ref(vm, f->r->mod, p->ex[i].m, p->ex[i].c); n += snprintf(b + n, sizeof b - (size_t)n, " [%u,%u)->%d %u/%u %s", p->ex[i].start, p->ex[i].end, p->ex[i].handler >= 0 ? p->ins[p->ex[i].handler].pc : -1, p->ex[i].m, p->ex[i].c, hk ? hk->full : "any"); } vm_log(vm, "%s", b); }
         for (int i = 0; i < p->nex; i++) {
             ExH *h = &p->ex[i];
             if (h->handler < 0) continue;

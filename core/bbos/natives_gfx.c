@@ -26,7 +26,16 @@
 /* ------------------------------------------------------------------ */
 /* the LCD                                                             */
 
-static uint16_t g_fb[BB_SCREEN_W * BB_SCREEN_H];
+BBDevice g_bbDev = { BB_DEV_BOLD9000, 480, 320, 0x84000e07u, "5.2.0.64", 6417 };
+void bb_set_device(int id) {
+    static const BBDevice devs[] = {
+        { BB_DEV_BOLD9000, 480, 320, 0x84000e07u, "5.2.0.64", 6417 },    /* 222 dpi is the real figure; games were tuned to this one */
+        { BB_DEV_BOLD9900, 640, 480, 0x07001204u, "5.1.0.692", 11220 },  /* 285 dpi */
+    };
+    for (unsigned i = 0; i < sizeof devs / sizeof devs[0]; i++) if (devs[i].id == id) g_bbDev = devs[i];
+}
+
+static uint16_t g_fb[BB_SCREEN_MAX_W * BB_SCREEN_MAX_H];
 static volatile int g_frame;
 
 const uint16_t *bbgfx_framebuffer(int *w, int *h, int *frame) {
@@ -39,7 +48,19 @@ const uint16_t *bbgfx_framebuffer(int *w, int *h, int *frame) {
 /* ------------------------------------------------------------------ */
 /* surfaces                                                            */
 
-enum { B_TYPE = 0, B_W = 1, B_H = 2, B_STRIDE = 3, B_DATA = 4, B_BANDS = 5, B_RPB = 6, B_ALPHA = 7, B_TRANS = 9 };
+/* Fields of net.rim.device.api.system.Bitmap. On OS 5 the pixels are a
+ * byte[] (or bands of them) with a separate alpha Bitmap. On OS 6 and 7 a
+ * bitmap has one store, alpha lives in 32-bit pixel types, and the store is
+ * the device's to allocate (ensureHasDataStore): here it is a byte[] put in
+ * the field the OS keeps for stores of its own. */
+enum { B_TYPE = 0, B_W = 1, B_H = 2, B_STRIDE = 3, B_DATA = 4, B_BANDS = 5, B_RPB = 6, B_ALPHA = 7 };
+#define B_TRANS (g_bLater ? 6 : 9)
+enum { BT7_ARGB = 0x1c00, BT7_ARGB_PRE = 0x2400, BT7_XRGB = 0x1400 };
+int bmp_type_bpp(int type) {
+    if ((type & 0xff00) == BT7_ARGB || (type & 0xff00) == BT7_ARGB_PRE || (type & 0xff00) == BT7_XRGB) return 32;
+    int n = type & 7;
+    return n ? 1 << (n - 1) : 16;
+}
 
 
 
@@ -48,10 +69,19 @@ static int surf_bitmap(BBVM *vm, ref_t bmp, Surf *s) {
     memset(s, 0, sizeof *s);
     s->vm = vm;
     if (!b || b->kind != OK_INST || b->len < 8) return 0;
+    bbg_layout(vm);
     int type = (int)b->d[B_TYPE];
     s->w = (int)b->d[B_W]; s->h = (int)b->d[B_H];
-    s->bpp = 1 << ((type & 7) - 1);
     s->stride = (int)b->d[B_STRIDE];
+    if (g_bLater) {
+        Obj *d7 = vm_obj(vm, b->d[B_DATA]);
+        if (!d7 || d7->et != BT_BYTE) return 0;
+        s->bpp = bmp_type_bpp(type);
+        s->a32 = (type & 0xff00) == BT7_ARGB || (type & 0xff00) == BT7_ARGB_PRE;
+        s->one = d7; s->nbands = 1; s->rpb = s->h ? s->h : 1;
+        return 1;
+    }
+    s->bpp = 1 << ((type & 7) - 1);
     s->nbands = (int)b->d[B_BANDS];
     s->rpb = (int)b->d[B_RPB];
     Obj *d = vm_obj(vm, b->d[B_DATA]);
@@ -64,6 +94,7 @@ static int surf_bitmap(BBVM *vm, ref_t bmp, Surf *s) {
 
 static uint8_t *surf_row(Surf *s, int y) {
     if (s->fb) return (uint8_t *)(s->fb + (size_t)y * s->w);
+    if (s->raw) return y >= 0 && y < s->h ? s->raw + (size_t)y * s->stride : NULL;
     if (s->one) {
         size_t off = (size_t)y * s->stride;
         return off + s->stride <= s->one->len ? (uint8_t *)s->one->d + off : NULL;
@@ -90,6 +121,7 @@ static uint32_t surf_get(Surf *s, int x, int y) {
     if (!r) return 0;
     switch (s->bpp) {
     case 16: return rgb565_to_rgb((uint16_t)(r[2 * x] | r[2 * x + 1] << 8));
+    case 32: return (uint32_t)r[4 * x] | (uint32_t)r[4 * x + 1] << 8 | (uint32_t)r[4 * x + 2] << 16;
     case 8: return r[x];
     case 4: { int v = (r[x >> 1] >> ((x & 1) * 4)) & 15; return (uint32_t)(v * 17); }
     case 1: { int v = (r[x >> 3] >> (x & 7)) & 1; return v ? 255u : 0u; }
@@ -102,10 +134,23 @@ static void surf_put(Surf *s, int x, int y, uint32_t v) {
     if (!r) return;
     switch (s->bpp) {
     case 16: { uint16_t c = rgb_to_565(v); r[2 * x] = (uint8_t)c; r[2 * x + 1] = (uint8_t)(c >> 8); break; }
+    case 32: r[4 * x] = (uint8_t)v; r[4 * x + 1] = (uint8_t)(v >> 8); r[4 * x + 2] = (uint8_t)(v >> 16); r[4 * x + 3] = 255; break;
     case 8: r[x] = (uint8_t)v; break;
     case 4: { int sh = (x & 1) * 4; r[x >> 1] = (uint8_t)((r[x >> 1] & ~(15 << sh)) | (((v >> 4) & 15) << sh)); break; }
     case 1: if (v & 0x80) r[x >> 3] |= (uint8_t)(1 << (x & 7)); else r[x >> 3] &= (uint8_t)~(1 << (x & 7)); break;
     }
+}
+
+/* the alpha byte of a 32-bit pixel (255 where pixels carry none) */
+static inline int surf_geta(Surf *s, int x, int y) {
+    if (!s->a32) return 255;
+    uint8_t *r = surf_row(s, y);
+    return r ? r[4 * x + 3] : 0;
+}
+static inline void surf_put_argb(Surf *s, int x, int y, uint32_t argb) {
+    uint8_t *r = surf_row(s, y);
+    if (!r) return;
+    r[4 * x] = (uint8_t)argb; r[4 * x + 1] = (uint8_t)(argb >> 8); r[4 * x + 2] = (uint8_t)(argb >> 16); r[4 * x + 3] = (uint8_t)(argb >> 24);
 }
 
 static inline uint32_t blend(uint32_t dst, uint32_t src, int a) {
@@ -116,14 +161,142 @@ static inline uint32_t blend(uint32_t dst, uint32_t src, int a) {
     return (rb & 0xff00ff) | (g & 0x00ff00);
 }
 
+/* A source bitmap's alpha: its separate plane (OS 5), or the alpha byte of
+ * its own pixels (OS 6 and 7). Returns whether there is a plane. */
+static int bmp_alpha_plane(BBVM *vm, ref_t bmp, Surf *al) {
+    Obj *bo = vm_obj(vm, bmp);
+    memset(al, 0, sizeof *al);
+    if (!bo || g_bLater || bo->len <= B_ALPHA) return 0;
+    return surf_bitmap(vm, bo->d[B_ALPHA], al);
+}
+static inline int src_alpha(Surf *src, int hasPlane, Surf *al, int x, int y) {
+    if (src->a32) return surf_geta(src, x, y);
+    return hasPlane && x < al->w && y < al->h ? (int)surf_get(al, x, y) : 255;
+}
+
 /* ------------------------------------------------------------------ */
 /* graphics context                                                     */
 
 
 
+int g_gOff = 0, g_gBitmap = 2, g_bLater = 0;
+void bbg_layout(BBVM *vm) {
+    static BBVM *forVm; static BBModule *forMods;
+    if (vm == forVm && vm->mods == forMods) return;   /* looked up once per VM */
+    BBClass *k = vm_find_class_anywhere(vm, "net.rim.device.api.ui.Graphics");
+    if (!k) return;
+    vm_link(vm, k);
+    if (k->nslots <= 0) return;
+    forVm = vm; forMods = vm->mods;
+    int later = k && k->nslots >= 75;   /* 65 fields on OS 5, 77 on OS 7 */
+    g_gOff = later ? 3 : 0;
+    g_gBitmap = later ? 1 : 2;
+    g_bLater = later;
+}
+
+#define G_DEPTH (g_bLater ? 6 : 12)     /* context stack depth */
+#define G_SURFACE 13                    /* OS 6/7: the window surface drawn to */
+
+/* ------------------------------------------------------------------ */
+/* windows (OS 6 and 7)                                                 */
+
+/* From OS 6 the screen is composed from windows. Each UI screen paints into
+ * the surface of its own window, and the window manager, which is the
+ * device's and so ours to provide, stacks the visible ones onto the LCD.
+ * A window's pixels are 32-bit with alpha, kept in host memory. */
+typedef struct Win {
+    int used, id, x, y, w, h, visible, onDisplay, parent, alpha, srcAlpha, pid;
+    unsigned z;
+    uint8_t *buf; int bw, bh;      /* surface, allocated at first paint */
+    int sx, sy;                    /* scroll offset */
+} Win;
+#define WIN_MAX 512
+static Win g_win[WIN_MAX];
+static unsigned g_winZ;
+static int g_winSeq;
+static BBVM *g_winVm; static BBModule *g_winMods;
+
+static void win_reset_if_new_vm(BBVM *vm) {
+    if (vm == g_winVm && vm->mods == g_winMods) return;
+    for (int i = 0; i < WIN_MAX; i++) { free(g_win[i].buf); memset(&g_win[i], 0, sizeof g_win[i]); }
+    g_winVm = vm; g_winMods = vm->mods; g_winZ = 0; g_winSeq = 0;
+}
+static Win *win_by_id(int id) {
+    if (id <= 0) return NULL;
+    for (int i = 0; i < WIN_MAX; i++) if (g_win[i].used && g_win[i].id == id) return &g_win[i];
+    return NULL;
+}
+/* WindowImpl: field 0 is its NativeWindowWrapper, whose first field holds our id */
+static Win *win_of(BBVM *vm, ref_t w) {
+    Obj *o = vm_obj(vm, w);
+    win_reset_if_new_vm(vm);
+    if (!o || o->kind != OK_INST || o->len < 1) return NULL;
+    Obj *wr = vm_obj(vm, o->d[0]);
+    return wr && wr->kind == OK_INST && wr->len >= 1 ? win_by_id((int)wr->d[0]) : NULL;
+}
+static int win_ensure_buf(Win *w) {
+    int bw = w->w > 0 ? w->w : BB_SCREEN_W, bh = w->h > 0 ? w->h : BB_SCREEN_H;
+    if (bw > 2048) bw = 2048;
+    if (bh > 2048) bh = 2048;
+    if (w->buf && w->bw == bw && w->bh == bh) return 1;
+    uint8_t *nb = calloc((size_t)bw * bh, 4);
+    if (!nb) return 0;
+    if (w->buf) {
+        int cw = w->bw < bw ? w->bw : bw, ch = w->bh < bh ? w->bh : bh;
+        for (int y = 0; y < ch; y++) memcpy(nb + (size_t)y * bw * 4, w->buf + (size_t)y * w->bw * 4, (size_t)cw * 4);
+        free(w->buf);
+    }
+    w->buf = nb; w->bw = bw; w->bh = bh;
+    return 1;
+}
+/* position of a window on the LCD: its own plus its ancestors' */
+static int win_origin(Win *w, int *ox, int *oy) {
+    int x = 0, y = 0, shown = 1, guard = 0;
+    for (Win *p = w; p && guard < 32; guard++) {
+        x += p->x; y += p->y;
+        if (!p->visible) shown = 0;
+        if (!p->parent) { if (!p->onDisplay) shown = 0; break; }
+        p = win_by_id(p->parent);
+        if (!p) shown = 0;
+    }
+    *ox = x; *oy = y;
+    return shown;
+}
+static void win_compose(BBVM *vm) {
+    (void)vm;
+    /* back to front by stacking order: a child sits just above its parent */
+    Win *order[WIN_MAX]; int n = 0;
+    for (int i = 0; i < WIN_MAX; i++) if (g_win[i].used && g_win[i].buf) order[n++] = &g_win[i];
+    for (int i = 1; i < n; i++) { Win *k = order[i]; int j = i; while (j > 0 && order[j - 1]->z > k->z) { order[j] = order[j - 1]; j--; } order[j] = k; }
+    int W = BB_SCREEN_W, H = BB_SCREEN_H, drew = 0;
+    for (int i = 0; i < n; i++) {
+        Win *w = order[i]; int ox, oy;
+        if (!win_origin(w, &ox, &oy) || w->alpha <= 0) continue;
+        if (!drew) { memset(g_fb, 0, (size_t)W * H * 2); drew = 1; }
+        for (int y = 0; y < w->bh; y++) {
+            int dy = oy + y;
+            if (dy < 0 || dy >= H) continue;
+            const uint8_t *r = w->buf + (size_t)y * w->bw * 4;
+            uint16_t *d = g_fb + (size_t)dy * W;
+            for (int x = 0; x < w->bw; x++) {
+                int dx = ox + x;
+                if (dx < 0 || dx >= W) continue;
+                const uint8_t *q = r + 4 * x;
+                int a8 = w->srcAlpha ? q[3] : 255;
+                a8 = a8 * w->alpha / 255;
+                if (a8 <= 0) continue;
+                uint32_t v = (uint32_t)q[0] | (uint32_t)q[1] << 8 | (uint32_t)q[2] << 16;
+                d[dx] = a8 >= 255 ? rgb_to_565(v) : rgb_to_565(blend(rgb565_to_rgb(d[dx]), v, a8));
+            }
+        }
+    }
+    if (drew) g_frame++;
+}
+
 static void note_screen_bitmap(BBVM *vm, int pid, ref_t bmp);
 static int gctx(BBVM *vm, ref_t gr, GCtx *c) {
     Obj *g = vm_obj(vm, gr);
+    bbg_layout(vm);
     memset(c, 0, sizeof *c);
     if (!g || g->kind != OK_INST || g->len < 64) return 0;
     c->g = g;
@@ -131,8 +304,18 @@ static int gctx(BBVM *vm, ref_t gr, GCtx *c) {
     if (bmp) {
         if (!surf_bitmap(vm, bmp, &c->s)) return 0;
         Obj *bo = vm_obj(vm, bmp);
-        if (bo && bo->len > B_ALPHA && bo->d[B_ALPHA]) c->hasA = surf_bitmap(vm, bo->d[B_ALPHA], &c->a);
+        if (bo && !g_bLater && bo->len > B_ALPHA && bo->d[B_ALPHA]) c->hasA = surf_bitmap(vm, bo->d[B_ALPHA], &c->a);
         if (c->s.w == BB_SCREEN_W && c->s.h == BB_SCREEN_H && vm->cur) note_screen_bitmap(vm, vm->cur->procId, bmp);
+    }
+    else if (g_bLater && g->len > G_SURFACE && g->d[G_SURFACE]) {
+        /* a window surface: GraphicsSurfaceImpl field 1 is its window, and
+         * field 11 the native record whose first field marks it as live */
+        Obj *sf = vm_obj(vm, g->d[G_SURFACE]);
+        Win *w = sf && sf->len > 11 ? win_of(vm, sf->d[1]) : NULL;
+        if (!w || !win_ensure_buf(w)) return 0;
+        Obj *nd = vm_obj(vm, sf->d[11]);
+        if (nd && nd->len >= 1 && !nd->d[0]) nd->d[0] = (uint32_t)w->id;
+        c->s.raw = w->buf; c->s.w = w->bw; c->s.h = w->bh; c->s.bpp = 32; c->s.a32 = 1; c->s.stride = w->bw * 4; c->s.vm = vm;
     }
     else { c->s.fb = g_fb; c->s.w = BB_SCREEN_W; c->s.h = BB_SCREEN_H; c->s.bpp = 16; c->s.stride = BB_SCREEN_W * 2; c->s.vm = vm; }
     c->cx0 = (int)g->d[G_CLIPX]; c->cy0 = (int)g->d[G_CLIPY];
@@ -156,6 +339,13 @@ static inline void mark_alpha(GCtx *c, int x, int y, int a) {
 static inline void plot(GCtx *c, int x, int y, uint32_t rgb, int a) {
     if (x < c->cx0 || y < c->cy0 || x >= c->cx1 || y >= c->cy1) return;
     if (a >= 255) surf_put(&c->s, x, y, rgb);
+    else if (a > 0 && c->s.a32) {
+        /* source over a pixel that has its own alpha */
+        int da = surf_geta(&c->s, x, y), oa = a + da * (255 - a) / 255;
+        uint32_t d = surf_get(&c->s, x, y);
+        uint32_t o = da ? blend(d, rgb, oa ? a * 255 / oa : 255) : rgb;
+        surf_put_argb(&c->s, x, y, (uint32_t)oa << 24 | (o & 0xffffff));
+    }
     else if (a > 0) surf_put(&c->s, x, y, blend(surf_get(&c->s, x, y), rgb, a));
     if (c->hasA && a > 0) mark_alpha(c, x, y, a);
 }
@@ -271,7 +461,7 @@ static int push_ctx(BBVM *vm, ref_t gr, int x, int y, int w, int h, int dx, int 
     g->d[G_CLIPW] = (uint32_t)(x1 - x0); g->d[G_CLIPH] = (uint32_t)(y1 - y0);
     if (region) { g->d[G_TX] = (uint32_t)(ax - dx); g->d[G_TY] = (uint32_t)(ay - dy); }
     else { g->d[G_TX] = (uint32_t)(p->tx + dx); g->d[G_TY] = (uint32_t)(p->ty + dy); }
-    g->d[12] = (uint32_t)st->n;
+    g->d[G_DEPTH] = (uint32_t)st->n;
     return x1 > x0 && y1 > y0;
 }
 
@@ -284,7 +474,7 @@ static void pop_ctx(BBVM *vm, ref_t gr) {
     g->d[G_CLIPX] = (uint32_t)p->cx; g->d[G_CLIPY] = (uint32_t)p->cy; g->d[G_CLIPW] = (uint32_t)p->cw; g->d[G_CLIPH] = (uint32_t)p->ch;
     g->d[G_TX] = (uint32_t)p->tx; g->d[G_TY] = (uint32_t)p->ty;
     g->d[G_COLOR] = p->color; g->d[G_ALPHA] = p->alpha; g->d[G_BG] = p->bg; g->d[G_STYLE] = p->style; g->d[G_FONT] = p->font;
-    g->d[12] = (uint32_t)st->n;
+    g->d[G_DEPTH] = (uint32_t)st->n;
 }
 
 static int rect_of(BBVM *vm, ref_t r, int *x, int *y, int *w, int *h) {
@@ -314,12 +504,12 @@ static void draw_overlays(BBVM *vm) {
         Surf s, al;
         Obj *bo = vm_obj(vm, g_ov[i].bmp);
         if (!bo || !surf_bitmap(vm, g_ov[i].bmp, &s)) continue;
-        int hasA = surf_bitmap(vm, bo->d[B_ALPHA], &al);
+        int hasA = bmp_alpha_plane(vm, g_ov[i].bmp, &al);
         for (int y = 0; y < s.h; y++) for (int x = 0; x < s.w; x++) {
             int dx = g_ov[i].x + x, dy = g_ov[i].y + y;
             if (dx < 0 || dy < 0 || dx >= BB_SCREEN_W || dy >= BB_SCREEN_H) continue;
             uint32_t v = surf_get(&s, x, y);
-            int a8 = hasA ? (int)surf_get(&al, x, y) : 255;
+            int a8 = src_alpha(&s, hasA, &al, x, y);
             uint16_t *p = &g_fb[dy * BB_SCREEN_W + dx];
             *p = rgb_to_565(blend(rgb565_to_rgb(*p), v, a8));
         }
@@ -404,7 +594,7 @@ NAT(g_resetStack) {
     UNUSED;
     Obj *g = vm_obj(vm, a[0]);
     if (g && g->host) ((GStack *)g->host)->n = 0;
-    if (g && g->len > 12) g->d[12] = 0;
+    if (g && g->len > 12) g->d[G_DEPTH] = 0;
     return NAT_OK;
 }
 NAT(g_pushContext6) { UNUSED; ret[0] = (uint32_t)push_ctx(vm, a[0], (int)a[1], (int)a[2], (int)a[3], (int)a[4], (int)a[5], (int)a[6], 0); return NAT_OK; }
@@ -608,7 +798,7 @@ static void blit(BBVM *vm, GCtx *c, int x, int y, int w, int h, ref_t bmp, int l
     Surf src, al;
     if (!surf_bitmap(vm, bmp, &src)) return;
     Obj *bo = vm_obj(vm, bmp);
-    int hasAlpha = surf_bitmap(vm, bo->d[B_ALPHA], &al);
+    int hasAlpha = bmp_alpha_plane(vm, bmp, &al);
     int trans = (int)bo->d[B_TRANS];
     if (getenv("BBGFXLOG")) vm_log(vm, "blit %x %dx%d bpp %d alpha %d trans %x -> [%x %dx%d] %d,%d %dx%d from %d,%d ga %d", bmp, src.w, src.h, src.bpp, hasAlpha, trans, c->g->d[G_BITMAP], c->s.w, c->s.h, x, y, w, h, left, top, c->alpha);
     for (int yy = 0; yy < h; yy++) {
@@ -624,9 +814,8 @@ static void blit(BBVM *vm, GCtx *c, int x, int y, int w, int h, ref_t bmp, int l
                 if (!v) continue;
                 v = c->color;
             }
-            if (hasAlpha) {
-                int av = sx < al.w && sy < al.h ? (int)surf_get(&al, sx, sy) : 255;
-                a8 = a8 * av / 255;
+            if (hasAlpha || src.a32) {
+                a8 = a8 * src_alpha(&src, hasAlpha, &al, sx, sy) / 255;
             } else if (trans >= 0 && src.bpp == 16 && (v & 0xffffff) == (rgb565_to_rgb(rgb_to_565((uint32_t)trans)) & 0xffffff)) continue;
             plot(c, dx, dy, v, a8);
         }
@@ -700,8 +889,7 @@ NAT(bm_getARGB) {
     UNUSED;
     Surf s, al;
     if (!surf_bitmap(vm, a[0], &s)) return NAT_OK;
-    Obj *bo = vm_obj(vm, a[0]);
-    int hasAlpha = surf_bitmap(vm, bo->d[B_ALPHA], &al);
+    int hasAlpha = bmp_alpha_plane(vm, a[0], &al);
     Obj *d = vm_obj(vm, a[1]);
     if (!d) { vm_throw(vm, t, "java.lang.NullPointerException", NULL); return NAT_THROWN; }
     int off = (int)a[2], scan = (int)a[3], x = (int)a[4], y = (int)a[5], w = (int)a[6], h = (int)a[7];
@@ -712,7 +900,7 @@ NAT(bm_getARGB) {
         if (sx < 0 || sy < 0 || sx >= s.w || sy >= s.h) { d->d[i] = 0; continue; }
         uint32_t v = surf_get(&s, sx, sy);
         if (s.bpp < 16) v = v ? 0x000000 : 0xffffff;
-        uint32_t av = hasAlpha ? surf_get(&al, sx, sy) : 255;
+        uint32_t av = (uint32_t)src_alpha(&s, hasAlpha, &al, sx, sy);
         d->d[i] = (av << 24) | (v & 0xffffff);
     }
     return NAT_OK;
@@ -723,8 +911,7 @@ NAT(bm_copyARGB) {
     UNUSED;
     Surf s, al;
     if (!surf_bitmap(vm, a[0], &s)) return NAT_OK;
-    Obj *bo = vm_obj(vm, a[0]);
-    int hasAlpha = surf_bitmap(vm, bo->d[B_ALPHA], &al);
+    int hasAlpha = bmp_alpha_plane(vm, a[0], &al);
     Obj *d = vm_obj(vm, a[1]);
     if (!d) return NAT_OK;
     int off = (int)a[4], scan = (int)a[5], x = (int)a[6], y = (int)a[7], w = (int)a[8], h = (int)a[9];
@@ -733,7 +920,8 @@ NAT(bm_copyARGB) {
         int sx = x + xx, sy = y + yy;
         if (i < 0 || i >= d->len || sx < 0 || sy < 0 || sx >= s.w || sy >= s.h) continue;
         uint32_t v = d->d[i];
-        surf_put(&s, sx, sy, s.bpp == 16 ? (v & 0xffffff) : ((v & 0xffffff) < 0x808080 ? 255u : 0u));
+        if (s.bpp == 32) { if (s.a32) surf_put_argb(&s, sx, sy, v); else surf_put(&s, sx, sy, v & 0xffffff); }
+        else surf_put(&s, sx, sy, s.bpp == 16 ? (v & 0xffffff) : ((v & 0xffffff) < 0x808080 ? 255u : 0u));
         if (hasAlpha) surf_put(&al, sx, sy, v >> 24);
     }
     return NAT_OK;
@@ -772,7 +960,10 @@ NAT(bm_getScaledBitmap) {
     if (dw <= 0 || dh <= 0 || sw <= 0 || sh <= 0) return NAT_OK;
     for (int y = 0; y < dh; y++) for (int x = 0; x < dw; x++) {
         int px = sx + x * sw / dw, py = sy + y * sh / dh;
-        if (px < s.w && py < s.h && dx + x < d.w && dy + y < d.h) surf_put(&d, dx + x, dy + y, surf_get(&s, px, py));
+        if (px < s.w && py < s.h && dx + x < d.w && dy + y < d.h) {
+            if (d.a32) surf_put_argb(&d, dx + x, dy + y, (uint32_t)surf_geta(&s, px, py) << 24 | surf_get(&s, px, py));
+            else surf_put(&d, dx + x, dy + y, surf_get(&s, px, py));
+        }
     }
     return NAT_OK;
 }
@@ -817,7 +1008,8 @@ static int ei_populate(BBVM *vm, ref_t ei, int type) {
     const uint8_t *p; int n;
     Obj *e = vm_obj(vm, ei);
     if (!e || !ei_bytes(vm, ei, &p, &n)) return NAT_OK;
-    Obj *info = vm_obj(vm, e->d[10]);
+    bbg_layout(vm);
+    Obj *info = vm_obj(vm, e->d[g_bLater ? 0 : 10]);
     if (!info) return NAT_OK;
     int w = 0, h = 0, comp = 0;
     stbi_info_from_memory(p, n, &w, &h, &comp);
@@ -836,6 +1028,15 @@ static int ei_populate(BBVM *vm, ref_t ei, int type) {
     if (type == IMG_GIF) alpha = 1;
     info->d[0] = (uint32_t)type; info->d[1] = (uint32_t)w; info->d[2] = (uint32_t)h; info->d[3] = 1;
     info->d[4] = 0; info->d[5] = (uint32_t)alpha;
+    if (g_bLater) {
+        /* OS 6/7 ImageInfo: 6 animated, 7 has a background colour, 8 that colour;
+         * PNGImageInfo: 9 colour type, 10 bit depth, 11 has alpha, 12 alpha depth */
+        if (type == IMG_PNG && info->len >= 13) {
+            info->d[9] = n > 25 ? p[25] : 2; info->d[10] = n > 24 ? p[24] : 8;
+            info->d[11] = (uint32_t)alpha; info->d[12] = alpha ? 8 : 0;
+        }
+        return NAT_OK;
+    }
     if (type == IMG_PNG && info->len >= 10) {
         info->d[6] = n > 25 ? p[25] : 2; info->d[7] = n > 24 ? p[24] : 8;
         info->d[8] = (uint32_t)alpha; info->d[9] = alpha ? 8 : 0;
@@ -860,7 +1061,8 @@ static int ei_decode(BBVM *vm, ref_t ei, ref_t dst, ref_t alpha) {
         for (int y = 0; y < d.h; y++) for (int x = 0; x < d.w; x++) {
             int sx = x * w / d.w, sy = y * h / d.h;
             const uint8_t *q = px + ((size_t)sy * w + sx) * 4;
-            surf_put(&d, x, y, (uint32_t)q[0] << 16 | q[1] << 8 | q[2]);
+            if (d.a32) surf_put_argb(&d, x, y, (uint32_t)q[3] << 24 | (uint32_t)q[0] << 16 | q[1] << 8 | q[2]);
+            else surf_put(&d, x, y, (uint32_t)q[0] << 16 | q[1] << 8 | q[2]);
             if (hasA && x < al.w && y < al.h) surf_put(&al, x, y, q[3]);
         }
     }
@@ -882,8 +1084,7 @@ NAT(g_drawTexturedPath) {
     if (!xs || !ys || !xs->len || xs->len != ys->len) return NAT_OK;
     Surf src, al;
     if (!surf_bitmap(vm, a[11], &src) || src.w <= 0 || src.h <= 0) return NAT_OK;
-    Obj *bo = vm_obj(vm, a[11]);
-    int hasAlpha = surf_bitmap(vm, bo->d[B_ALPHA], &al);
+    int hasAlpha = bmp_alpha_plane(vm, a[11], &al);
     int n = (int)xs->len;
     int px[64], py[64];
     if (n > 64) n = 64;
@@ -923,7 +1124,7 @@ NAT(g_drawTexturedPath) {
             if (sy < 0) sy += src.h;
             uint32_t col = surf_get(&src, sx, sy);
             int a8 = c.alpha;
-            if (hasAlpha) a8 = a8 * (int)surf_get(&al, sx, sy) / 255;
+            if (hasAlpha || src.a32) a8 = a8 * src_alpha(&src, hasAlpha, &al, sx, sy) / 255;
             plot(&c, x, y, col, a8);
         }
     }
@@ -966,7 +1167,327 @@ NAT(g_nop) { UNUSED; return NAT_OK; }
 NAT(k_false) { UNUSED; ret[0] = 0; return NAT_OK; }
 NAT(disp_props) { UNUSED; ret[0] = 0; return NAT_OK; }
 
+/* ---- the window manager of OS 6 and 7 (net.rim.device.internal.ui.framework) ---- */
+#define WIN(w) Win *w = win_of(vm, a[0])
+NAT(win_create) {   /* create0(int): fills in the NativeWindowWrapper */
+    UNUSED;
+    win_reset_if_new_vm(vm);
+    Obj *o = vm_obj(vm, a[0]);
+    Obj *wr = o && o->len >= 1 ? vm_obj(vm, o->d[0]) : NULL;
+    if (!wr || wr->len < 1) return NAT_OK;
+    for (int i = 0; i < WIN_MAX; i++) if (!g_win[i].used) {
+        Win *w = &g_win[i];
+        memset(w, 0, sizeof *w);
+        w->used = 1; w->id = ++g_winSeq; w->alpha = 255; w->visible = 1; w->z = ++g_winZ; w->pid = t->procId;
+        wr->d[0] = (uint32_t)w->id;
+        if (getenv("BBWINLOG")) vm_log(vm, "win %d created (arg %d) pid %d", w->id, (int)a[1], t->procId);
+        return NAT_OK;
+    }
+    return NAT_OK;
+}
+NAT(win_destroy) {
+    UNUSED; WIN(w);
+    if (!w) return NAT_OK;
+    for (int i = 0; i < WIN_MAX; i++) if (g_win[i].used && g_win[i].parent == w->id) g_win[i].parent = 0, g_win[i].onDisplay = 0;
+    free(w->buf); memset(w, 0, sizeof *w);
+    win_compose(vm);
+    return NAT_OK;
+}
+NAT(win_addToDisplay) { UNUSED; WIN(w); if (w) { w->onDisplay = 1; w->parent = 0; w->z = ++g_winZ; if (getenv("BBWINLOG")) vm_log(vm, "win %d on display", w->id); } return NAT_OK; }
+NAT(win_isMapped) { UNUSED; WIN(w); int ox, oy; ret[0] = w ? (uint32_t)(w->onDisplay || (w->parent && win_origin(w, &ox, &oy))) : 0; return NAT_OK; }
+NAT(win_addChild) {   /* (child, transaction) */
+    UNUSED; WIN(w); Win *c = win_of(vm, a[1]);
+    if (w && c && c != w) { c->parent = w->id; c->onDisplay = 0; c->z = ++g_winZ; if (getenv("BBWINLOG")) vm_log(vm, "win %d child of %d", c->id, w->id); }
+    return NAT_OK;
+}
+NAT(win_orphan) { UNUSED; WIN(w); if (w) { w->parent = 0; w->onDisplay = 0; win_compose(vm); } return NAT_OK; }
+NAT(win_raise) { UNUSED; WIN(w); if (w) w->z = ++g_winZ; return NAT_OK; }
+NAT(win_lower) {
+    UNUSED; WIN(w);
+    if (!w) return NAT_OK;
+    unsigned lo = w->z;
+    for (int i = 0; i < WIN_MAX; i++) if (g_win[i].used && g_win[i].z < lo) lo = g_win[i].z;
+    for (int i = 0; i < WIN_MAX; i++) if (g_win[i].used) g_win[i].z += 1;
+    w->z = lo; g_winZ++;
+    return NAT_OK;
+}
+/* raiseAbove / lowerBelow(other, transaction): renumber so this sits next to other */
+static void win_place(Win *w, Win *o, int above) {
+    if (!w || !o || w == o) return;
+    for (int i = 0; i < WIN_MAX; i++) if (g_win[i].used && &g_win[i] != w) {
+        if (above ? g_win[i].z > o->z : g_win[i].z >= o->z) g_win[i].z += 1;
+    }
+    w->z = above ? o->z + 1 : o->z - 0;
+    if (!above) { w->z = o->z - 1; }
+    g_winZ += 2;
+}
+NAT(win_raiseAbove) { UNUSED; win_place(win_of(vm, a[0]), win_of(vm, a[1]), 1); return NAT_OK; }
+NAT(win_lowerBelow) { UNUSED; win_place(win_of(vm, a[0]), win_of(vm, a[1]), 0); return NAT_OK; }
+NAT(win_getWidth) { UNUSED; WIN(w); ret[0] = w ? (uint32_t)w->w : 0; return NAT_OK; }
+NAT(win_getHeight) { UNUSED; WIN(w); ret[0] = w ? (uint32_t)w->h : 0; return NAT_OK; }
+NAT(win_setSize) { UNUSED; WIN(w); if (w) { w->w = (int)a[1]; w->h = (int)a[2]; if (getenv("BBWINLOG")) vm_log(vm, "win %d size %dx%d", w->id, w->w, w->h); } return NAT_OK; }
+NAT(win_setPosition) { UNUSED; WIN(w); if (w) { w->x = (int)a[1]; w->y = (int)a[2]; if (getenv("BBWINLOG")) vm_log(vm, "win %d at %d,%d", w->id, w->x, w->y); } return NAT_OK; }
+NAT(win_getPosition) { UNUSED; WIN(w); Obj *p = vm_obj(vm, a[1]); if (w && p && p->len >= 2) { p->d[0] = (uint32_t)w->x; p->d[1] = (uint32_t)w->y; } return NAT_OK; }
+NAT(win_getPoint0) { UNUSED; Obj *p = vm_obj(vm, a[1]); if (p && p->len >= 2) { p->d[0] = 0; p->d[1] = 0; } return NAT_OK; }
+NAT(win_getScroll) { UNUSED; WIN(w); Obj *p = vm_obj(vm, a[1]); if (w && p && p->len >= 2) { p->d[0] = (uint32_t)w->sx; p->d[1] = (uint32_t)w->sy; } return NAT_OK; }
+NAT(win_setScroll) { UNUSED; WIN(w); if (w) { w->sx = (int)a[1]; w->sy = (int)a[2]; } return NAT_OK; }
+NAT(win_getRect) { UNUSED; WIN(w); Obj *r = vm_obj(vm, a[1]); if (w && r && r->len >= 4) { r->d[0] = 0; r->d[1] = 0; r->d[2] = (uint32_t)w->w; r->d[3] = (uint32_t)w->h; } return NAT_OK; }
+NAT(win_setVisible) { UNUSED; WIN(w); if (w) { w->visible = a[1] != 0; if (getenv("BBWINLOG")) vm_log(vm, "win %d visible %d", w->id, w->visible); } return NAT_OK; }
+NAT(win_isVisible) { UNUSED; WIN(w); ret[0] = w ? (uint32_t)w->visible : 0; return NAT_OK; }
+NAT(win_setAlpha) { UNUSED; WIN(w); if (w) w->alpha = (int)a[1] & 255; return NAT_OK; }
+NAT(win_getAlpha) { UNUSED; WIN(w); ret[0] = w ? (uint32_t)w->alpha : 255; return NAT_OK; }
+NAT(win_setSrcAlpha) { UNUSED; WIN(w); if (w) w->srcAlpha = a[1] != 0; return NAT_OK; }
+NAT(win_isSrcAlpha) { UNUSED; WIN(w); ret[0] = w ? (uint32_t)w->srcAlpha : 0; return NAT_OK; }
+NAT(win_getDisplayId) { UNUSED; ret[0] = 0; return NAT_OK; }
+NAT(win_commit) { UNUSED; if (getenv("BBWINLOG")) vm_log(vm, "commit at %lld", (long long)vm->icount); win_compose(vm); return NAT_OK; }
+/* WindowTransaction.create0(): field 0 is its native record, whose first
+ * field must be set for the transaction to count as open. Changes here
+ * apply at once, so a transaction is only a mark. */
+NAT(win_txnCreate) {
+    UNUSED;
+    Obj *o = vm_obj(vm, a[0]);
+    Obj *wr = o && o->kind == OK_INST && o->len >= 1 ? vm_obj(vm, o->d[0]) : NULL;
+    if (wr && wr->kind == OK_INST && wr->len >= 1) wr->d[0] = 1;
+    return NAT_OK;
+}
+/* GraphicsSurfaceImpl: field 1 is the window */
+static Win *surf_win(BBVM *vm, ref_t sf) { Obj *o = vm_obj(vm, sf); return o && o->len > 11 ? win_of(vm, o->d[1]) : NULL; }
+NAT(gs_swapBuffers) { UNUSED; if (getenv("BBWINLOG")) { Win *w = surf_win(vm, a[0]); vm_log(vm, "swap win %d", w ? w->id : -1); } win_compose(vm); return NAT_OK; }
+NAT(gs_getWidth) { UNUSED; Win *w = surf_win(vm, a[0]); ret[0] = w ? (uint32_t)(w->buf ? w->bw : w->w) : 0; return NAT_OK; }
+NAT(gs_getHeight) { UNUSED; Win *w = surf_win(vm, a[0]); ret[0] = w ? (uint32_t)(w->buf ? w->bh : w->h) : 0; return NAT_OK; }
+NAT(gs_resize) { UNUSED; Win *w = surf_win(vm, a[0]); if (w) { w->w = (int)a[1]; w->h = (int)a[2]; if (w->buf) win_ensure_buf(w); } return NAT_OK; }
+NAT(gs_destroy) { UNUSED; Win *w = surf_win(vm, a[0]); if (w) { free(w->buf); w->buf = NULL; w->bw = w->bh = 0; } Obj *o = vm_obj(vm, a[0]); Obj *nd = o && o->len > 11 ? vm_obj(vm, o->d[11]) : NULL; if (nd && nd->len >= 1) nd->d[0] = 0; return NAT_OK; }
+
+/* ---- Graphics natives whose arguments changed on OS 6 and 7 ---- */
+/* drawRoundRectNative(x, y, w, h, corners, arcW, arcH) */
+NAT(g7_drawRoundRect) {
+    uint32_t b[8] = { a[0], a[1], a[2], a[3], a[4], a[6], a[7], 0 };
+    return g_drawRoundRect(vm, t, b, ret);
+}
+/* ropInternalNative(rop, x, y, w, h, bitmap, left, top, tile) */
+NAT(g7_rop) { return a[9] ? g_tileRop(vm, t, a, ret) : g_rop(vm, t, a, ret); }
+/* drawBitmapInternalNative(x, y, w, h, bitmap, left, top, srcW, srcH, flag):
+ * the source rectangle drawn into the destination one, scaled if they differ */
+NAT(g7_drawBitmap) {
+    UNUSED; GC(c);
+    int x = (int)a[1] + c.tx, y = (int)a[2] + c.ty, w = (int)a[3], h = (int)a[4], left = (int)a[6], top = (int)a[7], sw = (int)a[8], sh = (int)a[9];
+    if (sw <= 0 || sh <= 0 || (sw == w && sh == h)) { blit(vm, &c, x, y, w, h, a[5], left, top); return NAT_OK; }
+    Surf src, al;
+    if (!surf_bitmap(vm, a[5], &src)) return NAT_OK;
+    int hasAlpha = bmp_alpha_plane(vm, a[5], &al);
+    for (int yy = 0; yy < h; yy++) for (int xx = 0; xx < w; xx++) {
+        int sx = left + xx * sw / w, sy = top + yy * sh / h;
+        if (sx < 0 || sy < 0 || sx >= src.w || sy >= src.h) continue;
+        uint32_t v = surf_get(&src, sx, sy);
+        if (src.bpp < 16) { if (!v) continue; v = c.color; }
+        plot(&c, x + xx, y + yy, v, c.alpha * src_alpha(&src, hasAlpha, &al, sx, sy) / 255);
+    }
+    return NAT_OK;
+}
+
+/* ---- images on OS 6 and 7 ---- */
+/* populate...FrameInfo(): EncodedImage field 1 is its FrameInfo[]: left,
+ * top, width, height, monochrome, transparency. One frame is decoded. */
+NAT(ei7_frameInfo) {
+    UNUSED;
+    Obj *e = vm_obj(vm, a[0]);
+    Obj *info = e && e->len >= 11 ? vm_obj(vm, e->d[0]) : NULL;
+    Obj *fr = e && e->len >= 11 ? vm_obj(vm, e->d[1]) : NULL;
+    if (!info || !fr || fr->kind != OK_ARRAY) return NAT_OK;
+    for (uint32_t i = 0; i < fr->len; i++) {
+        Obj *f = vm_obj(vm, fr->d[i]);
+        if (!f || f->len < 6) continue;
+        f->d[0] = 0; f->d[1] = 0; f->d[2] = info->d[1]; f->d[3] = info->d[2]; f->d[4] = 0; f->d[5] = info->d[5];
+    }
+    return NAT_OK;
+}
+/* decodeImage(Bitmap dst, ...): the whole image, scaled to the bitmap */
+NAT(ei7_decodeImage) { UNUSED; ei_decode(vm, a[0], a[1], 0); ret[0] = 1; return NAT_OK; }
+
+/* ---- Bitmap natives of OS 6 and 7 ---- */
+/* ensureHasDataStore(): give the bitmap its pixels */
+NAT(bm7_ensureStore) {
+    UNUSED;
+    Obj *b = vm_obj(vm, a[0]);
+    if (!b || b->len < 8 || b->d[B_DATA]) return NAT_OK;
+    int h = (int)b->d[B_H], w = (int)b->d[B_W], bpp = bmp_type_bpp((int)b->d[B_TYPE]);
+    uint32_t stride = b->d[B_STRIDE];
+    uint32_t need = (uint32_t)((w * bpp + 7) / 8);
+    if (stride < need) { stride = (need + 3) & ~3u; b->d[B_STRIDE] = stride; }
+    ref_t arr = vm_new_array(vm, BT_BYTE, NULL, 1, stride * (uint32_t)(h > 0 ? h : 0) + 4);
+    b = vm_obj(vm, a[0]);
+    b->d[B_DATA] = arr;
+    /* a fresh 16-bit bitmap is white, as on OS 5; ones with alpha start clear */
+    if (bpp == 16) memset(vm_obj(vm, arr)->d, 0xff, stride * (uint32_t)(h > 0 ? h : 0));
+    /* a bitmap made from an image decodes it now: field 5 is its native
+     * store record, whose field 5 is the DecodeInfo (field 0: the image) */
+    Obj *st = b->len > 5 ? vm_obj(vm, b->d[5]) : NULL;
+    Obj *di = st && st->kind == OK_INST && st->len > 5 ? vm_obj(vm, st->d[5]) : NULL;
+    if (di && di->kind == OK_INST && di->len >= 1 && di->d[0]) ei_decode(vm, di->d[0], a[0], 0);
+    return NAT_OK;
+}
+NAT(bm7_typeBpp) { UNUSED; ret[0] = (uint32_t)bmp_type_bpp((int)a[0]); return NAT_OK; }
+NAT(bm7_typeShift) { UNUSED; int b = bmp_type_bpp((int)a[0]), n = 0; while ((1 << n) < b) n++; ret[0] = (uint32_t)n; return NAT_OK; }
+NAT(bm7_typeColour) { UNUSED; ret[0] = bmp_type_bpp((int)a[0]) >= 16; return NAT_OK; }
+NAT(bm7_typeGrey) { UNUSED; int b = bmp_type_bpp((int)a[0]); ret[0] = b > 1 && b < 16; return NAT_OK; }
+/* setARGBNative / setXRGBNative(int[] data, offset, scanLength, x, y, w, h) */
+static int bm7_set(BBVM *vm, uint32_t *a, int keepAlpha) {
+    Surf s;
+    if (!surf_bitmap(vm, a[0], &s)) return NAT_OK;
+    Obj *d = vm_obj(vm, a[1]);
+    if (!d) return NAT_OK;
+    int off = (int)a[2], scan = (int)a[3], x = (int)a[4], y = (int)a[5], w = (int)a[6], h = (int)a[7];
+    for (int yy = 0; yy < h; yy++) for (int xx = 0; xx < w; xx++) {
+        int64_t i = (int64_t)off + (int64_t)yy * scan + xx;
+        int sx = x + xx, sy = y + yy;
+        if (i < 0 || i >= d->len || sx < 0 || sy < 0 || sx >= s.w || sy >= s.h) continue;
+        uint32_t v = d->d[i];
+        if (s.a32) surf_put_argb(&s, sx, sy, keepAlpha ? v : (v | 0xff000000u));
+        else if (s.bpp >= 16) surf_put(&s, sx, sy, v & 0xffffff);
+        else surf_put(&s, sx, sy, (v & 0xffffff) < 0x808080 ? 255u : 0u);
+    }
+    return NAT_OK;
+}
+NAT(bm7_setARGB) { UNUSED; return bm7_set(vm, a, 1); }
+NAT(bm7_setXRGB) { UNUSED; return bm7_set(vm, a, 0); }
+/* getRGB565Native / setRGB565Native(byte[] data, offset, scanLength, x, y, w, h [, ?]) */
+static int bm7_565(BBVM *vm, uint32_t *a, int set) {
+    Surf s;
+    if (!surf_bitmap(vm, a[0], &s)) return NAT_OK;
+    Obj *d = vm_obj(vm, a[1]);
+    if (!d) return NAT_OK;
+    int off = (int)a[2], scan = (int)a[3], x = (int)a[4], y = (int)a[5], w = (int)a[6], h = (int)a[7];
+    uint8_t *p = (uint8_t *)d->d;
+    for (int yy = 0; yy < h; yy++) for (int xx = 0; xx < w; xx++) {
+        int64_t i = (int64_t)off + (int64_t)yy * scan + 2 * xx;
+        int sx = x + xx, sy = y + yy;
+        if (i < 0 || i + 1 >= d->len || sx < 0 || sy < 0 || sx >= s.w || sy >= s.h) continue;
+        if (set) surf_put(&s, sx, sy, rgb565_to_rgb((uint16_t)(p[i] | p[i + 1] << 8)));
+        else { uint16_t c = rgb_to_565(surf_get(&s, sx, sy)); p[i] = (uint8_t)c; p[i + 1] = (uint8_t)(c >> 8); }
+    }
+    return NAT_OK;
+}
+NAT(bm7_get565) { UNUSED; return bm7_565(vm, a, 0); }
+NAT(bm7_set565) { UNUSED; return bm7_565(vm, a, 1); }
+/* convertToTypeNative(Bitmap other): this takes other's type and store,
+ * with its own pixels copied across */
+NAT(bm7_convert) {
+    UNUSED;
+    Surf s, d;
+    Obj *b = vm_obj(vm, a[0]), *o = vm_obj(vm, a[1]);
+    if (!b || !o) return NAT_OK;
+    if (surf_bitmap(vm, a[0], &s) && surf_bitmap(vm, a[1], &d)) {
+        int trans = (int)b->d[B_TRANS];
+        for (int y = 0; y < s.h && y < d.h; y++) for (int x = 0; x < s.w && x < d.w; x++) {
+            uint32_t v = surf_get(&s, x, y);
+            if (s.bpp < 16) v = v ? 0x000000 : 0xffffff;
+            int al = surf_geta(&s, x, y);
+            if (trans != -1 && !s.a32 && (rgb565_to_rgb(rgb_to_565(v)) == rgb565_to_rgb(rgb_to_565((uint32_t)trans & 0xffffff)))) al = 0;
+            if (d.a32) surf_put_argb(&d, x, y, (uint32_t)al << 24 | v); else surf_put(&d, x, y, v);
+        }
+    }
+    b->d[B_TYPE] = o->d[B_TYPE]; b->d[B_STRIDE] = o->d[B_STRIDE]; b->d[B_DATA] = o->d[B_DATA];
+    return NAT_OK;
+}
+
 const NatEnt kNativesGfx[] = {
+    { "net.rim.device.internal.ui.framework.WindowImpl.create0", win_create },
+    { "net.rim.device.internal.ui.framework.WindowImpl.destroy0", win_destroy },
+    { "net.rim.device.internal.ui.framework.WindowImpl.getDisplayId0", win_getDisplayId },
+    { "net.rim.device.internal.ui.framework.WindowImpl.isMappedToDisplay0", win_isMapped },
+    { "net.rim.device.internal.ui.framework.WindowImpl.addToDisplay0", win_addToDisplay },
+    { "net.rim.device.internal.ui.framework.WindowImpl.addChild0", win_addChild },
+    { "net.rim.device.internal.ui.framework.WindowImpl.orphan0", win_orphan },
+    { "net.rim.device.internal.ui.framework.WindowImpl.raise0", win_raise },
+    { "net.rim.device.internal.ui.framework.WindowImpl.raiseAbove0", win_raiseAbove },
+    { "net.rim.device.internal.ui.framework.WindowImpl.lower0", win_lower },
+    { "net.rim.device.internal.ui.framework.WindowImpl.lowerBelow0", win_lowerBelow },
+    { "net.rim.device.internal.ui.framework.WindowImpl.getWidth0", win_getWidth },
+    { "net.rim.device.internal.ui.framework.WindowImpl.getHeight0", win_getHeight },
+    { "net.rim.device.internal.ui.framework.WindowImpl.setSize0", win_setSize },
+    { "net.rim.device.internal.ui.framework.WindowImpl.getPosition0", win_getPosition },
+    { "net.rim.device.internal.ui.framework.WindowImpl.setPosition0", win_setPosition },
+    { "net.rim.device.internal.ui.framework.WindowImpl.getAnchor0", win_getPoint0 },
+    { "net.rim.device.internal.ui.framework.WindowImpl.getBounds0", win_getRect },
+    { "net.rim.device.internal.ui.framework.WindowImpl.getGlobalAlpha0", win_getAlpha },
+    { "net.rim.device.internal.ui.framework.WindowImpl.setGlobalAlpha0", win_setAlpha },
+    { "net.rim.device.internal.ui.framework.WindowImpl.isSourceAlphaEnabled0", win_isSrcAlpha },
+    { "net.rim.device.internal.ui.framework.WindowImpl.setSourceAlphaEnabled0", win_setSrcAlpha },
+    { "net.rim.device.internal.ui.framework.WindowImpl.getScrollOffset0", win_getScroll },
+    { "net.rim.device.internal.ui.framework.WindowImpl.setScrollOffset0", win_setScroll },
+    { "net.rim.device.internal.ui.framework.WindowImpl.getDirtyRegion0", win_getRect },
+    { "net.rim.device.internal.ui.framework.WindowImpl.setVisible0", win_setVisible },
+    { "net.rim.device.internal.ui.framework.WindowImpl.isVisible0", win_isVisible },
+    { "net.rim.device.internal.ui.framework.WindowTransaction.commit0", win_commit },
+    { "net.rim.device.internal.ui.framework.WindowTransaction.create0", win_txnCreate },
+    { "net.rim.device.internal.ui.framework.WindowTransaction.cancel0", g_nop },
+    { "net.rim.device.internal.ui.framework.WindowImpl.setDirtyRegion0", g_nop },
+    { "net.rim.device.internal.ui.framework.WindowImpl.setTouchDelegate0", g_nop },
+    { "net.rim.device.internal.ui.framework.WindowImpl.getTouchDelegate0", g_nop },
+    { "net.rim.device.internal.ui.framework.WindowImpl.setClipToBounds0", g_nop },
+    { "net.rim.device.internal.ui.framework.WindowImpl.setBounds0", g_nop },
+    { "net.rim.device.internal.ui.framework.WindowImpl.setBoundsEnabled0", g_nop },
+    { "net.rim.device.internal.ui.framework.WindowImpl.setAnchor0", g_nop },
+    { "net.rim.device.internal.ui.framework.WindowImpl.setScale0", g_nop },
+    { "net.rim.device.internal.ui.framework.WindowImpl.setPermissions0", g_nop },
+    { "net.rim.device.internal.ui.framework.WindowImpl.setAutoScaleContent0", g_nop },
+    { "net.rim.device.internal.ui.framework.SwapGroup.commit0", win_commit },
+    { "net.rim.device.internal.ui.framework.GraphicsSurfaceImpl.swapBuffers0", gs_swapBuffers },
+    { "net.rim.device.internal.ui.framework.GraphicsSurfaceImpl.getWidth0", gs_getWidth },
+    { "net.rim.device.internal.ui.framework.GraphicsSurfaceImpl.getHeight0", gs_getHeight },
+    { "net.rim.device.internal.ui.framework.GraphicsSurfaceImpl.resizeSurface0", gs_resize },
+    { "net.rim.device.internal.ui.framework.GraphicsSurfaceImpl.destroySurface0", gs_destroy },
+    { "net.rim.device.internal.ui.framework.WindowSync.waitWindow0", k_true },
+    { "net.rim.device.internal.ui.framework.WindowSync.signalWindow0", k_true },
+    { "net.rim.device.internal.ui.framework.WindowSync.authorizeUser0", k_true },
+    { "net.rim.device.internal.ui.framework.WindowSync.cancel0", k_true },
+    { "net.rim.device.api.ui.Graphics.resetStackNative", g_resetStack },
+    { "net.rim.device.api.ui.Graphics.pushContextNative(IIIIII)", g_pushContext6 },
+    { "net.rim.device.api.ui.Graphics.pushContextNative(Lnet.rim.device.api.ui.XYRect;II)", g_pushContextR },
+    { "net.rim.device.api.ui.Graphics.pushRegionNative", g_pushRegion6 },
+    { "net.rim.device.api.ui.Graphics.popContextNative", g_popContext },
+    { "net.rim.device.api.ui.Graphics.drawTexturedPathNative", g_drawTexturedPath },
+    { "net.rim.device.api.ui.Graphics.fillRectNative", g_fillRect },
+    { "net.rim.device.api.ui.Graphics.fillRect32Native", g_fillRect32 },
+    { "net.rim.device.api.ui.Graphics.drawRectNative", g_drawRect },
+    { "net.rim.device.api.ui.Graphics.drawRect32Native", g_drawRect },
+    { "net.rim.device.api.ui.Graphics.clearNative()", g_clear },
+    { "net.rim.device.api.ui.Graphics.clearNative(IIII)", g_clear4 },
+    { "net.rim.device.api.ui.Graphics.drawLineNative", g_drawLine },
+    { "net.rim.device.api.ui.Graphics.drawPathNative", g_drawPath },
+    { "net.rim.device.api.ui.Graphics.drawPointNative", g_drawPoint },
+    { "net.rim.device.api.ui.Graphics.fillRoundRectNative", g_fillRoundRect },
+    { "net.rim.device.api.ui.Graphics.drawRoundRectNative", g7_drawRoundRect },
+    { "net.rim.device.api.ui.Graphics.fillArcNative", g_fillArc },
+    { "net.rim.device.api.ui.Graphics.drawArcNative", g_drawArc },
+    { "net.rim.device.api.ui.Graphics.fillEllipse32Native", g_fillEllipse32 },
+    { "net.rim.device.api.ui.Graphics.drawEllipse32Native", g_drawEllipse32 },
+    { "net.rim.device.api.ui.Graphics.invertNative", g_invert },
+    { "net.rim.device.api.ui.Graphics.copyAreaNative", g_copyArea },
+    { "net.rim.device.api.ui.Graphics.isRopSupportedNative", g_isRopSupported },
+    { "net.rim.device.api.ui.Graphics.ropInternalNative", g7_rop },
+    { "net.rim.device.api.ui.Graphics.drawBitmapInternalNative", g7_drawBitmap },
+    { "net.rim.device.api.ui.Graphics.drawRGBNative", g_drawRGB },
+    { "net.rim.device.api.ui.Graphics.drawARGBNative", g_drawARGB },
+    { "net.rim.device.api.system.EncodedImage.decodeImage", ei7_decodeImage },
+    { "net.rim.device.api.system.PNGEncodedImage.populatePNGFrameInfo", ei7_frameInfo },
+    { "net.rim.device.api.system.GIFEncodedImage.populateGIFFrameInfo", ei7_frameInfo },
+    { "net.rim.device.api.system.TIFFEncodedImage.populateTIFFFrameInfo", ei7_frameInfo },
+    { "net.rim.device.api.system.ICOEncodedImage.populateICOFrameInfo", ei7_frameInfo },
+    { "net.rim.device.api.system.Bitmap.ensureHasDataStore", bm7_ensureStore },
+    { "net.rim.device.api.system.Bitmap.disposeNative", g_nop },
+    { "net.rim.device.api.system.Bitmap.discardReclaimDataStore", k_false },
+    { "net.rim.device.api.system.Bitmap.swapReclaimDataStore", k_false },
+    { "net.rim.device.api.system.Bitmap.isBitmapRowwise", k_true },
+    { "net.rim.device.api.system.Bitmap.getBitmapBitsPerPixel", bm7_typeBpp },
+    { "net.rim.device.api.system.Bitmap.getBitmapBitDepthShift", bm7_typeShift },
+    { "net.rim.device.api.system.Bitmap.isBitmapColour", bm7_typeColour },
+    { "net.rim.device.api.system.Bitmap.isBitmapGreyscale", bm7_typeGrey },
+    { "net.rim.device.api.system.Bitmap.setARGBNative", bm7_setARGB },
+    { "net.rim.device.api.system.Bitmap.setXRGBNative", bm7_setXRGB },
+    { "net.rim.device.api.system.Bitmap.getRGB565Native", bm7_get565 },
+    { "net.rim.device.api.system.Bitmap.setRGB565Native", bm7_set565 },
+    { "net.rim.device.api.system.Bitmap.convertToTypeNative", bm7_convert },
     { "net.rim.device.api.ui.Graphics.createFrontbufferSurface", g_createFrontbuffer },
     { "net.rim.device.api.ui.Graphics.createBackbufferSurface", g_createBackbuffer },
     { "net.rim.device.api.ui.GraphicsInternal.getDirtyRegion0", g_getDirtyRegion },

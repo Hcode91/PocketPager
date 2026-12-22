@@ -785,6 +785,31 @@ NAT(hook_kp_map) {
 }
 
 static const NatEnt kHooks[] = {
+    /* the known-answer test of the OS 7 random generator: ours need not
+     * reproduce RIM's exact seeding */
+    /* per-process CPU and memory statistics (OS 6/7): nothing to measure */
+    { "net.rim.device.internal.systemprofiling.ProcessStatsManager.startTracking", hook_nop },
+    { "net.rim.device.api.crypto.AESCTRDRBGPseudoRandomSource.selfTest", hook_nop },
+    /* public-key arithmetic is not emulated: its known-answer tests would
+     * otherwise stop the device */
+    { "net.rim.device.api.crypto.SoftwareRSACryptoToken.selfTest", hook_nop },
+    { "net.rim.device.api.crypto.SoftwareDSACryptoToken.selfTest", hook_nop },
+    { "net.rim.device.api.crypto.SoftwareDHCryptoToken.selfTest", hook_nop },
+    { "net.rim.device.api.crypto.SoftwareECCryptoToken.selfTest", hook_nop },
+    { "net.rim.device.api.crypto.SoftwareKEACryptoToken.selfTest", hook_nop },
+    { "net.rim.device.api.crypto.PKCS1SignatureSigner.selfTest", hook_nop },
+    { "net.rim.device.api.crypto.PKCS1SignatureVerifier.selfTest", hook_nop },
+    { "net.rim.device.api.crypto.PSSSignatureSigner.selfTest", hook_nop },
+    { "net.rim.device.api.crypto.PSSSignatureVerifier.selfTest", hook_nop },
+    { "net.rim.device.api.crypto.X931SignatureSigner.selfTest", hook_nop },
+    { "net.rim.device.api.crypto.X931SignatureVerifier.selfTest", hook_nop },
+    { "net.rim.device.api.crypto.ECIESDecryptor.selfTest", hook_nop },
+    { "net.rim.device.api.crypto.ECIESEncryptor.selfTest", hook_nop },
+    { "net.rim.device.api.crypto.ElGamalDecryptorEngine.selfTest", hook_nop },
+    { "net.rim.device.api.crypto.ElGamalEncryptorEngine.selfTest", hook_nop },
+    { "net.rim.device.api.crypto.KEAKeyAgreement.selfTest", hook_nop },
+    { "net.rim.device.api.crypto.OAEPFormatterEngine.selfTest", hook_nop },
+    { "net.rim.device.api.crypto.PKCS1FormatterEngine.selfTest", hook_nop },
     { "net.rim.device.api.ui.Keypad.map(II)", hook_kp_map },
     /* At the end of start-up the application manager wakes everyone still
      * waiting for a singleton so they fail fast. Services here take longer

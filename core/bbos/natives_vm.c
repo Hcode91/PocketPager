@@ -25,6 +25,32 @@ NAT(arr_extend) {
     if ((int32_t)a[1] > 0) resize_array(vm, a[0], o->len + a[1]);   /* extend by a delta */
     return NAT_OK;
 }
+/* allocSegmentedArray(Object like, int length): a new, empty array of the
+ * same type (OS 6 and 7 grow their hash tables with it) */
+NAT(arr_allocLike) {
+    UNUSED;
+    Obj *o = vm_obj(vm, a[0]);
+    if (!o || o->kind != OK_ARRAY) { vm_throw(vm, t, "java.lang.NullPointerException", NULL); return NAT_THROWN; }
+    int et = o->et, dims = o->dims; BBClass *cls = o->cls;
+    ret[0] = vm_new_array(vm, et, cls, dims ? dims : 1, a[1]);
+    return NAT_OK;
+}
+/* Arrays.clone0(Object array, int from, int length): copy of a range; a
+ * length of -1 means to the end */
+NAT(arr_clone0) {
+    UNUSED;
+    Obj *o = vm_obj(vm, a[0]);
+    if (!o || o->kind != OK_ARRAY) { ret[0] = 0; return NAT_OK; }
+    uint32_t from = a[1], n = (int32_t)a[2] < 0 ? (o->len > from ? o->len - from : 0) : a[2];
+    if (from > o->len || n > o->len - from) { vm_throw(vm, t, "java.lang.ArrayIndexOutOfBoundsException", NULL); return NAT_THROWN; }
+    int et = o->et, dims = o->dims, es = vm_elem_size(et); BBClass *cls = o->cls; uint8_t flags = o->flags;
+    ref_t r = vm_new_array(vm, et, cls, dims ? dims : 1, n);
+    o = vm_obj(vm, a[0]);
+    Obj *c = vm_obj(vm, r);
+    if (c) { memcpy(c->d, (uint8_t *)o->d + (size_t)from * es, (size_t)n * es); if (flags & OF_STRING) c->flags |= OF_STRING; }
+    ret[0] = r;
+    return NAT_OK;
+}
 NAT(arr_isContiguous) { UNUSED; ret[0] = 1; return NAT_OK; }
 NAT(arr_allocContiguousByteArray) { UNUSED; ret[0] = vm_new_array(vm, BT_BYTE, NULL, 1, a[0]); return NAT_OK; }
 NAT(arr_maxContiguous) { UNUSED; ret[0] = 8u << 20; return NAT_OK; }
@@ -319,6 +345,8 @@ NAT(itp_default3) { UNUSED; ret[0] = a[2]; return NAT_OK; }
 NAT(itp_null) { UNUSED; ret[0] = 0; return NAT_OK; }
 
 const NatEnt kNativesVm[] = {
+    { "net.rim.vm.Array.allocSegmentedArray", arr_allocLike },
+    { "net.rim.device.api.util.Arrays.clone0", arr_clone0 },
     { "net.rim.vm.Array.resize", arr_resize },
     { "net.rim.vm.Array.extend", arr_extend },
     { "net.rim.vm.Array.isContiguous", arr_isContiguous },
@@ -367,6 +395,20 @@ const NatEnt kNativesVm[] = {
     { "net.rim.device.api.util.CharacterUtilities.isSymbol", cu_isSymbol },
     { "net.rim.device.api.util.CharacterUtilities.toLowerCase", cu_toLowerCase },
     { "net.rim.device.api.util.CharacterUtilities.toUpperCase", cu_toUpperCase },
+    /* OS 6 and later: the same tests taking a full code point */
+    { "net.rim.device.api.util.CharacterUtilities.isLowerCaseX", cu_isLowerCase },
+    { "net.rim.device.api.util.CharacterUtilities.isUpperCaseX", cu_isUpperCase },
+    { "net.rim.device.api.util.CharacterUtilities.isLetterX", cu_isLetter },
+    { "net.rim.device.api.util.CharacterUtilities.isDigitX", cu_isDigit },
+    { "net.rim.device.api.util.CharacterUtilities.isSpaceCharX", cu_isSpaceChar },
+    { "net.rim.device.api.util.CharacterUtilities.isISOControlX", cu_isISOControl },
+    { "net.rim.device.api.util.CharacterUtilities.isPrintableX", cu_isPrintable },
+    { "net.rim.device.api.util.CharacterUtilities.isPunctuationX", cu_isPunctuation },
+    { "net.rim.device.api.util.CharacterUtilities.isSymbolX", cu_isSymbol },
+    { "net.rim.device.api.util.CharacterUtilities.toLowerCaseX", cu_toLowerCase },
+    { "net.rim.device.api.util.CharacterUtilities.toUpperCaseX", cu_toUpperCase },
+    { "net.rim.device.api.util.CharacterUtilities.toTitleCase", cu_toUpperCase },
+    { "net.rim.device.api.util.CharacterUtilities.isTitleCase", cu_zero },
     { "net.rim.device.api.util.CharacterUtilities.foldFullWidth", cu_identity },
     { "net.rim.device.api.util.CharacterUtilities.getOriginal", cu_identity },
     { "net.rim.device.api.util.CharacterUtilities.isHan", cu_isHan },

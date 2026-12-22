@@ -401,7 +401,7 @@ static ref_t tg_font(BBVM *vm, ref_t tgr) {
     for (uint32_t i = 0; i < o->len && i < 16; i++) {
         Obj *f = vm_obj(vm, o->d[i]);
         if (f && f->cls && !strcmp(f->cls->full, "net.rim.device.api.ui.Font")) return o->d[i];
-        if (f && f->cls && !strcmp(f->cls->full, "net.rim.device.api.ui.Graphics") && f->len > G_FONT) return f->d[G_FONT];
+        if (f && f->cls && !strcmp(f->cls->full, "net.rim.device.api.ui.Graphics") && (bbg_layout(vm), f->len > (uint32_t)G_FONT)) return f->d[G_FONT];
     }
     return 0;
 }
@@ -586,5 +586,16 @@ const NatEnt kNativesFont[] = {
     { "net.rim.device.api.ui.Graphics.drawText(Ljava.lang.StringBuffer;IIIILnet.rim.device.api.ui.DrawTextParam;Lnet.rim.device.api.ui.TextMetrics;)", g_drawTextP },
     { "net.rim.device.api.ui.Graphics.drawText(Lnet.rim.device.internal.ui.StringBufferGap;IIIILnet.rim.device.api.ui.DrawTextParam;Lnet.rim.device.api.ui.TextMetrics;)", g_drawTextP },
     { "net.rim.device.api.ui.Graphics.drawText([CIIIILnet.rim.device.api.ui.DrawTextParam;Lnet.rim.device.api.ui.TextMetrics;)", g_drawTextP },
+    /* OS 6 and 7 name them ...Native */
+    { "net.rim.device.api.ui.Graphics.drawTextNative(CIIII)", g_drawTextC },
+    { "net.rim.device.api.ui.Graphics.drawTextNative([BIIIIII)", g_drawTextX },
+    { "net.rim.device.api.ui.Graphics.drawTextNative([CIIIIII)", g_drawTextX },
+    { "net.rim.device.api.ui.Graphics.drawTextNative(Ljava.lang.String;IIIIII)", g_drawTextX },
+    { "net.rim.device.api.ui.Graphics.drawTextNative(Ljava.lang.StringBuffer;IIIIII)", g_drawTextX },
+    { "net.rim.device.api.ui.Graphics.drawTextNative(Lnet.rim.device.internal.ui.StringBufferGap;IIIIII)", g_drawTextX },
+    { "net.rim.device.api.ui.Graphics.drawTextNative(Ljava.lang.String;IIIILnet.rim.device.api.ui.DrawTextParam;Lnet.rim.device.api.ui.TextMetrics;)", g_drawTextP },
+    { "net.rim.device.api.ui.Graphics.drawTextNative(Ljava.lang.StringBuffer;IIIILnet.rim.device.api.ui.DrawTextParam;Lnet.rim.device.api.ui.TextMetrics;)", g_drawTextP },
+    { "net.rim.device.api.ui.Graphics.drawTextNative(Lnet.rim.device.internal.ui.StringBufferGap;IIIILnet.rim.device.api.ui.DrawTextParam;Lnet.rim.device.api.ui.TextMetrics;)", g_drawTextP },
+    { "net.rim.device.api.ui.Graphics.drawTextNative([CIIIILnet.rim.device.api.ui.DrawTextParam;Lnet.rim.device.api.ui.TextMetrics;)", g_drawTextP },
     { NULL, NULL }
 };

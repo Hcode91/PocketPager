@@ -118,7 +118,9 @@ int main(int argc, char **argv) {
     g_vm = vm;
     if (!getenv("BBREALTIME")) vm->host.nowMs = virt_now;
     vm->traceFilter = getenv("BBTRACE");
+    if (getenv("BBDEVICE") && !strcmp(getenv("BBDEVICE"), "9900")) bb_set_device(BB_DEV_BOLD9900);
     if (getenv("BBTRACEAFTER")) vm->traceAfter = strtoull(getenv("BBTRACEAFTER"), NULL, 10);
+    if (getenv("BBEXLOG")) vm->exLog = 1;
     if (getenv("BBTRACEPC")) { unsigned lo = 0, hi = 0; if (sscanf(getenv("BBTRACEPC"), "%u-%u", &lo, &hi) == 2) { vm->tracePcLo = lo; vm->tracePcHi = hi; } }
     int i = 1;
     long long budget = 50000000;

@@ -301,6 +301,19 @@ NAT(cmm_getModuleHandle) {
     UNUSED;
     char nm[256];
     vm_string_utf8(vm, a[0], nm, sizeof nm);
+    /* When start-up ends with no home screen registered, the application
+     * manager of OS 6/7 starts a bare text console in its place. Start-up
+     * here outruns the home screen's own (long) initialisation, so the
+     * console would take its place every time: the manager is told there is
+     * no such module, and the home screen registers when it is ready. */
+    if (!strcmp(nm, "net_rim_app_manager_console")) {
+        int fromManager = 0;
+        for (int i = t->nfr - 1; i >= 0 && i >= t->nfr - 3; i--)
+            if (t->fr[i].r && t->fr[i].r->cls && !strcmp(t->fr[i].r->cls->full, "net.rim.device.api.system.ApplicationManagerImpl")) fromManager = 1;
+        extern int g_bLater; extern void bbg_layout(BBVM *);
+        bbg_layout(vm);
+        if (fromManager && g_bLater) { ret[0] = 0; return NAT_OK; }
+    }
     ret[0] = (uint32_t)nat_module_handle(vm, nm);
     if (!ret[0] && getenv("BBMODMISS")) vm_log(vm, "module not found: %s", nm);
     return NAT_OK;
@@ -564,6 +577,19 @@ static void resize_int_array(BBVM *vm, ref_t r, uint32_t n) {
     vm->objs[r - REF_BASE] = o;
     free(old);
 }
+/* OS 6/7: get[Un]SortedModuleHandles(int[] out) resizes the array it is
+ * given to hold every module handle and returns the code store's generation */
+void nat_resize_array(BBVM *vm, ref_t r, uint32_t n);
+NAT(cs_handlesInto) {
+    UNUSED;
+    NatState *s = nat_state(vm);
+    if (!vm_obj(vm, a[0])) { ret[0] = 1; return NAT_OK; }
+    nat_resize_array(vm, a[0], (uint32_t)s->nmods);
+    Obj *o = vm_obj(vm, a[0]);
+    for (int i = 0; i < s->nmods; i++) o->d[i] = (uint32_t)(i + 1);
+    ret[0] = 1;
+    return NAT_OK;
+}
 NAT(cs_getModuleHandles) {
     UNUSED;
     NatState *s = nat_state(vm);
@@ -773,6 +799,9 @@ const NatEnt kNativesRim[] = {
     { "net.rim.device.api.system.CodeSigningKey.get(II)", csk_get },
     { "net.rim.device.api.system.CodeSigningKey.getBuiltInKey2", csk_getBuiltIn },
     { "net.rim.device.internal.system.CodeStore.getModuleHandles", cs_getModuleHandles },
+    { "net.rim.device.internal.system.CodeStore.getSortedModuleHandles", cs_handlesInto },
+    { "net.rim.device.internal.system.CodeStore.getUnsortedModuleHandles", cs_handlesInto },
+    { "net.rim.device.internal.system.CodeStore.getAllKnownModuleHandles", cs_handlesInto },
     { "net.rim.device.internal.system.CodeStore.isEldestSiblingModule", cs_isEldestSibling },
     { "net.rim.device.internal.system.CodeStore.getSiblingHandles", cs_getSiblingHandles },
     { "net.rim.device.internal.system.CodeStore.getModuleData", cmm_getModuleData },
