@@ -1322,6 +1322,12 @@ static void draw_log(const char *what, unsigned mode, int count) {
             what, mode, count, va->on, va->size, va->type, va->stride, va->vbo, G.u[0].on, G.u[0].bound, G.tex[G.u[0].bound].w, G.tex[G.u[0].bound].h,
             G.tex[G.u[0].bound].fmt, G.u[0].mode, ta->on, ta->type, G.cur[0], G.cur[1], G.cur[2], G.cur[3], G.arr[GLES_ARR_COLOR].on,
             G.enBlend, G.blendS, G.blendD, G.enDepth, G.enAlpha, G.enLighting, G.vx, G.vy, G.vw, G.vh);
+    if (getenv("GLES1_VERT")) {
+        const float *tm = G.texm[0].m[G.texm[0].n], *mv = G.mv.m[G.mv.n];
+        fprintf(stderr, "   texm %g %g %g %g | mv %g %g %g %g |", tm[0], tm[5], tm[12], tm[13], mv[0], mv[5], mv[12], mv[13]);
+        for (int i = 0; i < 4; i++) { float p[4] = { 0 }, tc[4] = { 0 }; fetch(va, i, p, 0); fetch(ta, i, tc, 0); fprintf(stderr, " v(%g,%g) t(%g,%g)", p[0], p[1], tc[0], tc[1]); }
+        fprintf(stderr, " wrap %x/%x filt %x\n", G.tex[G.u[0].bound].wrapS, G.tex[G.u[0].bound].wrapT, G.tex[G.u[0].bound].magF);
+    }
     const char *dir = getenv("GLES1_DUMP");
     static unsigned char seen[MAX_TEX];
     unsigned id = G.u[0].bound;
