@@ -107,7 +107,7 @@ class MainActivity : Activity() {
         bar.addView(toolButton("Reset") { emulator?.resetRequested = true }, weight())
         bar.addView(toolButton("Log") { showLog(true) }, weight())
         root.addView(bar)
-        root.addView(toolButton("Bold 9000 (BlackBerry OS 5)") {
+        root.addView(toolButton("Bold 9000 and Bold 9900 (BlackBerry OS 5 and 7)") {
             startActivity(Intent(this, BlackBerryActivity::class.java))
         })
 

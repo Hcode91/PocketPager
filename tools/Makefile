@@ -17,6 +17,9 @@ bbdump: bbdump.c ../core/bbos/cod.c ../core/bbos/cod.h
 bbrun: bbrun.c $(BBOS) $(wildcard ../core/bbos/*.h ../core/bbos/*.inc)
 	$(CC) $(CFLAGS) -Wno-format-truncation -D_GNU_SOURCE -include ../core/bbos/bbarena.h -o $@ bbrun.c $(BBOS) -lm -lz
 
+bbhtest: bbhtest.c $(BBOS) $(wildcard ../core/bbos/*.h ../core/bbos/*.inc)
+	$(CC) $(CFLAGS) -Wno-format-truncation -D_GNU_SOURCE -include ../core/bbos/bbarena.h -o $@ bbhtest.c $(BBOS) -lm -lz
+
 bbimport: bbimport_cli.c ../core/bbos/bbimport.c ../core/bbos/cod.c ../core/bbos/bbimport.h
 	$(CC) $(CFLAGS) -o $@ bbimport_cli.c ../core/bbos/bbimport.c ../core/bbos/cod.c -lz
 

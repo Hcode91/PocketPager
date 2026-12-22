@@ -13,7 +13,7 @@ import android.view.MotionEvent
 import android.view.View
 import kotlin.math.abs
 
-/** The handheld's 480x320 screen, scaled to the view's width. Touching it
+/** The handheld's screen, scaled to the view's width. Touching it
  *  is the touchscreen: down, drag and lift go to the OS in screen pixels. */
 class BbScreenView(context: Context) : View(context) {
     var machine: BbMachine? = null
@@ -25,7 +25,8 @@ class BbScreenView(context: Context) : View(context) {
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val w = MeasureSpec.getSize(widthMeasureSpec)
-        setMeasuredDimension(w, w * BbNative.SCREEN_H / BbNative.SCREEN_W)
+        val m = machine
+        setMeasuredDimension(w, if (m == null) w * 2 / 3 else w * m.height / m.width)
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -39,8 +40,8 @@ class BbScreenView(context: Context) : View(context) {
     override fun onTouchEvent(e: MotionEvent): Boolean {
         val m = machine ?: return false
         if (width <= 0 || height <= 0) return false
-        val x = (e.x * BbNative.SCREEN_W / width).toInt().coerceIn(0, BbNative.SCREEN_W - 1)
-        val y = (e.y * BbNative.SCREEN_H / height).toInt().coerceIn(0, BbNative.SCREEN_H - 1)
+        val x = (e.x * m.width / width).toInt().coerceIn(0, m.width - 1)
+        val y = (e.y * m.height / height).toInt().coerceIn(0, m.height - 1)
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> { m.touch(0, x, y); lastTx = x; lastTy = y }
             MotionEvent.ACTION_MOVE -> if (x != lastTx || y != lastTy) { m.touch(1, x, y); lastTx = x; lastTy = y }

@@ -34,6 +34,8 @@ int bbh_uptime(void) { return g_vm ? (int)(now_ms(NULL) - g_epoch) : 0; }
 
 static void host_log(void *ctx, const char *msg) { (void)ctx; fprintf(stderr, "%s\n", msg); }
 
+void bbh_set_device(int id) { if (!g_vm) bb_set_device(id); }
+
 int bbh_start(const char *dir, char *err, size_t errn) {
     if (g_vm) return 0;
     BBVM *vm = vm_new();
@@ -94,6 +96,9 @@ const uint16_t *bbh_screen(int *w, int *h, int *frame) { return bbgfx_framebuffe
 /* ------------------------------------------------------------------ */
 /* applications                                                         */
 
+/* the process the last launch started */
+static char lastMod[128]; static int lastPid = -1;
+
 static ref_t app_manager(Thread **lt) {
     BBClass *am = vm_find_class_anywhere(g_vm, "net.rim.device.api.system.ApplicationManager");
     BBRoutine *get = am ? vm_find_method(g_vm, am, "getApplicationManager", "") : NULL;
@@ -149,7 +154,15 @@ int bbh_launch(const char *module) {
     Thread *lt;
     ref_t m = app_manager(&lt);
     if (!m) return -1;
-    return bbh_launch_vm(g_vm, lt, m, module);
+    /* The process this starts is the first new one. A MIDlet runs under the
+     * OS's MIDP runtime, so none of its threads begins in the game's module. */
+    int before = 0, pid = -1;
+    for (Thread *x = g_vm->threads; x; x = x->next) if (x->procId > before) before = x->procId;
+    int rc = bbh_launch_vm(g_vm, lt, m, module);
+    for (Thread *x = g_vm->threads; x; x = x->next)
+        if (x->state != TS_DEAD && x->procId > before && (pid < 0 || x->procId < pid)) pid = x->procId;
+    if (rc >= 0 && pid >= 0) { snprintf(lastMod, sizeof lastMod, "%s", module); lastPid = pid; }
+    return rc;
 }
 
 int bbh_pid_of(const char *module) {
@@ -157,6 +170,11 @@ int bbh_pid_of(const char *module) {
     /* the newest process of the module: a module can also have a start-up
      * entry point that has been running in the background since boot */
     int best = -1;
+    /* A process found before is still that module's while any of its threads
+     * live: a MIDlet's first thread ends once the game runs on its own. */
+    if (lastPid >= 0 && !strcmp(lastMod, module))
+        for (Thread *x = g_vm->threads; x; x = x->next)
+            if (x->state != TS_DEAD && x->procId == lastPid) best = lastPid;
     for (Thread *x = g_vm->threads; x; x = x->next)
         if (x->state != TS_DEAD && x->nfr) {
             /* the process's first frame is in the module or one of its siblings (name-N) */
@@ -164,6 +182,7 @@ int bbh_pid_of(const char *module) {
             size_t l = strlen(module);
             if (!strncmp(n, module, l) && (n[l] == 0 || (n[l] == '-' && n[l + 1] >= '0' && n[l + 1] <= '9')) && x->procId > best) best = x->procId;
         }
+    if (best >= 0) { snprintf(lastMod, sizeof lastMod, "%s", module); lastPid = best; }
     return best;
 }
 
@@ -224,8 +243,8 @@ void bbh_touch(int action, int x, int y) {
      * up - buttons act on the unclick. */
     if (action < 0 || action > 2) return;
     g_bbTouchUsed = 1;
-    x = x < 0 ? 0 : x > 479 ? 479 : x;
-    y = y < 0 ? 0 : y > 319 ? 319 : y;
+    x = x < 0 ? 0 : x >= BB_SCREEN_W ? BB_SCREEN_W - 1 : x;
+    y = y < 0 ? 0 : y >= BB_SCREEN_H ? BB_SCREEN_H - 1 : y;
     int p = (y << 12) | x, t = bbh_uptime();
     switch (action) {
     case BBH_TOUCH_DOWN:

@@ -399,7 +399,7 @@ static int do_exe(Imp *im, const char *exe, const char *tmpMsi) {
             int packed = r32(eh + 280) == 1, zbad = 0;
             if (packed && !bbimport_allow_later_os) {
                 fclose(o); fclose(f); free(buf);
-                return fail(im, "this installer is for a later BlackBerry OS (6 or 7), which is not supported yet");
+                return fail(im, "this installer is for a later BlackBerry OS (6 or 7); the Bold 9000 runs OS 5");
             }
             uint8_t *zout = packed ? malloc(1 << 20) : NULL;
             z_stream z; memset(&z, 0, sizeof z);

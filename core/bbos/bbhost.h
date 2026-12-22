@@ -3,6 +3,9 @@
 #include <stddef.h>
 #include <stdint.h>
 
+/* Which handheld to be, chosen before bbh_start: 0 the Bold 9000 (OS 5,
+ * 480x320), 1 the Bold 9900 (OS 7.1, 640x480, touchscreen). */
+void bbh_set_device(int id);
 /* Boot the OS from a folder of .cod modules. */
 int bbh_start(const char *dir, char *err, size_t errn);
 /* Run for up to maxMs of real time: 1 when everything is waiting (the
@@ -26,7 +29,7 @@ enum { BBH_KEY_ESCAPE = 27, BBH_KEY_ENTER = 10, BBH_KEY_BACKSPACE = 8, BBH_KEY_D
 void bbh_key(int ch, int action, int status);
 void bbh_trackball(int dx, int dy);
 void bbh_click(int down);
-/* touchscreen, in screen pixels (0..479, 0..319) */
+/* touchscreen, in screen pixels of the device chosen */
 enum { BBH_TOUCH_DOWN = 0, BBH_TOUCH_MOVE = 1, BBH_TOUCH_UP = 2 };
 void bbh_touch(int action, int x, int y);
 

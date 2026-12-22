@@ -7,10 +7,10 @@ import android.os.SystemClock
  * Runs the BlackBerry OS on a background thread. Every call into the VM
  * goes through [lock], so input from the UI thread lands between slices.
  */
-class BbMachine(private val osDir: String) {
+class BbMachine(private val osDir: String, private val device: Int, val width: Int, val height: Int) {
     val lock = Object()
-    val bitmap: Bitmap = Bitmap.createBitmap(BbNative.SCREEN_W, BbNative.SCREEN_H, Bitmap.Config.ARGB_8888)
-    private val pixels = IntArray(BbNative.SCREEN_W * BbNative.SCREEN_H)
+    val bitmap: Bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+    private val pixels = IntArray(width * height)
     private var lastFrame = -1
     private var thread: Thread? = null
     @Volatile private var running = false
@@ -29,11 +29,15 @@ class BbMachine(private val osDir: String) {
     private var pendingLaunch: String? = null
     private var launchStep = 0
     private var launchAt = 0L
+    private var launchStart = 0L
     var launchState = ""
         private set
 
     fun start(): String? {
-        val err = synchronized(lock) { BbNative.start(osDir) }
+        val err = synchronized(lock) {
+            BbNative.setDevice(device)
+            BbNative.start(osDir)
+        }
         if (err != null) return err
         resume()
         return null
@@ -74,7 +78,7 @@ class BbMachine(private val osDir: String) {
                 val f = BbNative.render(pixels)
                 if (f != lastFrame) {
                     lastFrame = f
-                    synchronized(bitmap) { bitmap.setPixels(pixels, 0, BbNative.SCREEN_W, 0, 0, BbNative.SCREEN_W, BbNative.SCREEN_H) }
+                    synchronized(bitmap) { bitmap.setPixels(pixels, 0, width, 0, 0, width, height) }
                     onFrame?.invoke()
                 }
             }
@@ -103,13 +107,14 @@ class BbMachine(private val osDir: String) {
                 BbNative.launch(m)
                 launchStep = 1
                 launchAt = now
+                launchStart = now
                 launchState = "Starting $m…"
             }
             1 -> if (now - launchAt > 600) {
                 if (BbNative.pidOf(m) >= 0 && BbNative.foreground(m) >= 0) {
                     pendingLaunch = null
                     launchState = ""
-                } else if (now - launchAt > 15000) {
+                } else if (now - launchStart > 15000) {
                     pendingLaunch = null
                     launchState = "$m did not start"
                 } else launchAt = now - 300   // try again shortly

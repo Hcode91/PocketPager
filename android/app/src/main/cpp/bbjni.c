@@ -33,6 +33,7 @@
 
 /* ---- the core's API (bbhost.h), resolved after loading it ---- */
 static struct {
+    void (*set_device)(int id);
     int (*start)(const char *dir, char *err, size_t errn);
     int (*run)(int maxMs);
     int (*booted)(void);
@@ -73,13 +74,13 @@ static int load_core(void) {
     }
     if (!h) { snprintf(g_coreErr, sizeof g_coreErr, "cannot load the OS core: %s", dlerror()); g_coreState = -1; return 0; }
 #define SYM(field, name) *(void **)&core.field = dlsym(h, name)
-    SYM(start, "bbh_start"); SYM(run, "bbh_run"); SYM(booted, "bbh_booted");
+    SYM(set_device, "bbh_set_device"); SYM(start, "bbh_start"); SYM(run, "bbh_run"); SYM(booted, "bbh_booted");
     SYM(instructions, "bbh_instructions"); SYM(status, "bbh_status"); SYM(screen, "bbh_screen");
     SYM(launch, "bbh_launch"); SYM(pid_of, "bbh_pid_of"); SYM(foreground, "bbh_foreground");
     SYM(key, "bbh_key"); SYM(trackball, "bbh_trackball"); SYM(click, "bbh_click"); SYM(touch, "bbh_touch");
     SYM(save, "bbh_save"); SYM(load, "bbh_load");
 #undef SYM
-    if (!core.start || !core.run || !core.save || !core.load) {
+    if (!core.start || !core.run || !core.save || !core.load || !core.set_device) {
         snprintf(g_coreErr, sizeof g_coreErr, "the OS core is incomplete");
         g_coreState = -1;
         return 0;
@@ -100,12 +101,14 @@ static jstring str(JNIEnv *env, const char *s) { return (*env)->NewStringUTF(env
 
 /* ---- importing (runs here, outside the core) ---- */
 
-JNIEXPORT jstring JNICALL FN(importInstaller)(JNIEnv *env, jclass c, jstring exe, jstring out, jstring tmp) {
+JNIEXPORT jstring JNICALL FN(importInstaller)(JNIEnv *env, jclass c, jstring exe, jstring out, jstring tmp, jboolean laterOs) {
     const char *e = (*env)->GetStringUTFChars(env, exe, 0);
     const char *o = (*env)->GetStringUTFChars(env, out, 0);
     const char *t = (*env)->GetStringUTFChars(env, tmp, 0);
     char err[300] = "";
     g_pct = 0; g_what[0] = 0;
+    /* installers for OS 6 and 7 are only unpacked for a device that runs them */
+    bbimport_allow_later_os = laterOs ? 1 : 0;
     int n = bbimport_installer(e, o, t, on_progress, NULL, err, sizeof err);
     (*env)->ReleaseStringUTFChars(env, exe, e);
     (*env)->ReleaseStringUTFChars(env, out, o);
@@ -136,6 +139,8 @@ JNIEXPORT jstring JNICALL FN(importModules)(JNIEnv *env, jclass c, jstring path,
 
 /* ---- the OS ---- */
 
+JNIEXPORT void JNICALL FN(setDevice)(JNIEnv *env, jclass c, jint id) { if (load_core()) core.set_device(id); }
+
 JNIEXPORT jstring JNICALL FN(start)(JNIEnv *env, jclass c, jstring dir) {
     if (!load_core()) return str(env, g_coreErr);
     const char *d = (*env)->GetStringUTFChars(env, dir, 0);
@@ -154,7 +159,7 @@ JNIEXPORT jstring JNICALL FN(status)(JNIEnv *env, jclass c) {
     return str(env, res);
 }
 
-/* Copy the 480x320 RGB565 screen into an ARGB int array; returns the
+/* Copy the RGB565 screen into an ARGB int array; returns the
  * frame counter so the caller can skip unchanged frames. */
 JNIEXPORT jint JNICALL FN(render)(JNIEnv *env, jclass c, jintArray pixels) {
     if (!load_core()) return -1;

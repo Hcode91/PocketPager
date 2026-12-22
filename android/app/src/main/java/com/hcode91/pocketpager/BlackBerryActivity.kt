@@ -27,14 +27,32 @@ import android.widget.Toast
 import java.io.File
 
 /**
- * The BlackBerry OS family: the Bold 9000's OS 5.0, imported from RIM's own
- * Windows installer, running on our VM. Runs in its own process (":bbos") so
- * leaving it and coming back boots a fresh device.
+ * The BlackBerry OS family: the Bold 9000's OS 5.0 and the Bold 9900's OS 7.1,
+ * each imported from RIM's own Windows installer, running on our VM. Runs in
+ * its own process (":bbos") so leaving it and coming back boots a fresh device;
+ * changing handheld restarts that process too.
  */
 class BlackBerryActivity : Activity() {
     private val ui = Handler(Looper.getMainLooper())
-    private val osDir by lazy { File(filesDir, "bbos/os") }
     private val prefs by lazy { getSharedPreferences("bbos", MODE_PRIVATE) }
+
+    /**
+     * A handheld: its own OS folder, games and saves. [key] is the suffix of
+     * its folders and settings; the Bold 9000 keeps the plain names it had
+     * before there was a second one.
+     */
+    private class Device(val id: Int, val name: String, val os: String, val key: String, val w: Int, val h: Int,
+                         val laterOs: Boolean, val installer: String)
+    private val devices = listOf(
+        Device(0, "Bold 9000", "OS 5.0", "", 480, 320, false,
+            "the 130 MB \"9000M_PBr5.0.0_…_Wind.exe\""),
+        Device(1, "Bold 9900", "OS 7.1", "99", 640, 480, true,
+            "the OS 7.1 one for the 9900, about 270 MB"),
+    )
+    private lateinit var dev: Device
+    private val osDir get() = osDirOf(dev)
+    private fun osDirOf(d: Device) = File(filesDir, "bbos/os${d.key}")
+    private val appsKey get() = "apps${dev.key}"
     private var machine: BbMachine? = null
     private var screen: BbScreenView? = null
     private var statusLine: TextView? = null
@@ -65,9 +83,16 @@ class BlackBerryActivity : Activity() {
             finish()
             return
         }
+        dev = devices.firstOrNull { it.id == prefs.getInt("device", 0) } ?: devices[0]
+        // a game asked for by name decides the handheld: the one that has it
+        val want = intent?.getStringExtra("game_id")
+        if (want != null && findModule(want) == null)
+            devices.firstOrNull { it !== dev && findModule(want, it) != null }?.let {
+                dev = it
+                prefs.edit().putInt("device", it.id).commit()
+            }
         if (!osInstalled()) showImport() else {
             bootMachine()
-            val want = intent?.getStringExtra("game_id")
             val m = want?.let { findModule(it) }
             if (m != null) play(m.first, m.second) else showLibrary()
         }
@@ -79,20 +104,29 @@ class BlackBerryActivity : Activity() {
 
     // ---- the library ------------------------------------------------------
 
-    private fun apps(): List<Pair<String, String>> {
-        val list = builtIn.filter { File(osDir, it.second + ".cod").exists() }.toMutableList()
-        prefs.getStringSet("apps", emptySet())!!.sorted().forEach { e ->
+    private fun apps(d: Device = dev): List<Pair<String, String>> {
+        val dir = osDirOf(d)
+        val list = builtIn.filter { File(dir, it.second + ".cod").exists() }.toMutableList()
+        prefs.getStringSet("apps${d.key}", emptySet())!!.sorted().forEach { e ->
             val (label, module) = e.split('\t').let { if (it.size == 2) it[0] to it[1] else it[0] to it[0] }
-            if (File(osDir, "$module.cod").exists() && list.none { it.second == module }) list.add(label to module)
+            if (File(dir, "$module.cod").exists() && list.none { it.second == module }) list.add(label to module)
         }
         return list
     }
 
     private fun norm(s: String) = s.lowercase().filter { it.isLetterOrDigit() }
-    private fun findModule(id: String): Pair<String, String>? {
+    private fun findModule(id: String, d: Device = dev): Pair<String, String>? {
         val n = norm(id)
-        return apps().firstOrNull { norm(it.first) == n || norm(it.second) == n }
-            ?: apps().firstOrNull { norm(it.second).contains(n) || norm(it.first).contains(n) }
+        if (n.isEmpty()) return null
+        val list = apps(d)
+        return list.firstOrNull { norm(it.first) == n || norm(it.second) == n }
+            ?: list.firstOrNull { norm(it.second).contains(n) || norm(it.first).contains(n) }
+    }
+
+    /** Becomes the other handheld: a different OS, so a fresh process. */
+    private fun switchTo(d: Device, game: String? = null) {
+        prefs.edit().putInt("device", d.id).commit()
+        restart(game)
     }
 
     private fun page(title: String): LinearLayout {
@@ -129,7 +163,7 @@ class BlackBerryActivity : Activity() {
     }
 
     private fun showLibrary() {
-        val root = page("Bold 9000 · OS 5.0")
+        val root = page("${dev.name} · ${dev.os}")
         statusLine = note(root, machine?.status ?: "")
         val list = apps()
         if (list.isEmpty()) note(root, "No games found. Add some with \"Add apps\".")
@@ -140,11 +174,16 @@ class BlackBerryActivity : Activity() {
         if ((1..SLOTS).any { slotFile(it).exists() }) button(root, "Load a save…") { pickSlot(false, null) }
         button(root, "Add apps (.cod or .zip)") { pick(REQ_APPS) }
         button(root, "Re-import the OS installer") { pick(REQ_OS) }
+        otherDeviceButtons(root)
         button(root, "Back to the RIM pagers") {
             startActivity(Intent(this, MainActivity::class.java))
             finish()
         }
         ui.post(statusTick)
+    }
+
+    private fun otherDeviceButtons(root: LinearLayout) {
+        devices.filter { it !== dev }.forEach { d -> button(root, "Switch to the ${d.name} (${d.os})") { switchTo(d) } }
     }
 
     private val statusTick = object : Runnable {
@@ -158,12 +197,13 @@ class BlackBerryActivity : Activity() {
 
     // ---- save states ------------------------------------------------------
 
-    private val statesDir by lazy { File(filesDir, "bbos/states").apply { mkdirs() } }
+    private val statesDir by lazy { File(filesDir, "bbos/states${dev.key}").apply { mkdirs() } }
+    private fun slotKey(n: Int) = "slot$n${dev.key}"
     private fun slotFile(n: Int) = File(statesDir, "slot$n.bbsnap")
     private fun slotLabel(n: Int): String {
         val f = slotFile(n)
         if (!f.exists()) return "Slot $n · empty"
-        val game = prefs.getString("slot$n", null) ?: "Saved"
+        val game = prefs.getString(slotKey(n), null) ?: "Saved"
         val time = java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.getDefault()).format(java.util.Date(f.lastModified()))
         return "Slot $n · $game · $time"
     }
@@ -189,7 +229,7 @@ class BlackBerryActivity : Activity() {
             val err = m.saveState(slotFile(n).path)
             ui.post {
                 if (err == null) {
-                    prefs.edit().putString("slot$n", game ?: "Saved").commit()
+                    prefs.edit().putString(slotKey(n), game ?: "Saved").commit()
                     Toast.makeText(this, "Saved to slot $n", Toast.LENGTH_SHORT).show()
                 } else Toast.makeText(this, "Couldn't save: $err", Toast.LENGTH_LONG).show()
             }
@@ -198,7 +238,7 @@ class BlackBerryActivity : Activity() {
 
     private fun loadSlot(n: Int) {
         val m = machine ?: return
-        val game = prefs.getString("slot$n", null) ?: "Saved game"
+        val game = prefs.getString(slotKey(n), null) ?: "Saved game"
         Toast.makeText(this, "Loading…", Toast.LENGTH_SHORT).show()
         Thread {
             val err = m.loadState(slotFile(n).path)
@@ -218,12 +258,14 @@ class BlackBerryActivity : Activity() {
     // ---- importing --------------------------------------------------------
 
     private fun showImport(msg: String? = null) {
-        val root = page("Bold 9000 · OS 5.0")
-        note(root, "This runs RIM's own handheld OS. Import it from RIM's Windows installer for the Bold 9000 " +
-            "(the 130 MB \"9000M_PBr5.0.0_…_Wind.exe\"). The modules are unpacked into the app; the installer " +
-            "itself is not kept.")
+        val root = page("${dev.name} · ${dev.os}")
+        note(root, "This runs RIM's own handheld OS. Import it from RIM's Windows installer for the ${dev.name} " +
+            "(${dev.installer}). The modules are unpacked into the app; the installer itself is not kept.")
+        if (dev.laterOs) note(root, "The ${dev.name} is new here: its touchscreen and 3D games (OpenGL ES) run, " +
+            "drawn in software, and it has no sound yet.")
         if (msg != null) note(root, msg).setTextColor(Color.rgb(0xFF, 0x9A, 0x8A))
         button(root, "Import OS installer (.exe)") { pick(REQ_OS) }
+        otherDeviceButtons(root)
         button(root, "Back to the RIM pagers") {
             startActivity(Intent(this, MainActivity::class.java))
             finish()
@@ -266,12 +308,12 @@ class BlackBerryActivity : Activity() {
             var result: String
             try {
                 val exe = copyToCache(uri, "installer.exe")
-                val tmp = File(filesDir, "bbos/os.new").apply { deleteRecursively(); mkdirs() }
+                val tmp = File(filesDir, "bbos/os${dev.key}.new").apply { deleteRecursively(); mkdirs() }
                 val poll = object : Runnable {
                     override fun run() { progress.text = BbNative.importProgress(); ui.postDelayed(this, 300) }
                 }
                 ui.post(poll)
-                result = BbNative.importInstaller(exe.path, tmp.path, cacheDir.path)
+                result = BbNative.importInstaller(exe.path, tmp.path, cacheDir.path, dev.laterOs)
                 ui.removeCallbacks(poll)
                 exe.delete()
                 if (result.startsWith("ok:")) {
@@ -330,10 +372,10 @@ class BlackBerryActivity : Activity() {
     }
 
     private fun addApp(module: String) {
-        val set = prefs.getStringSet("apps", emptySet())!!.filter { !it.endsWith("\t$module") }.toMutableSet()
+        val set = prefs.getStringSet(appsKey, emptySet())!!.filter { !it.endsWith("\t$module") }.toMutableSet()
         set.add("${prettyName(module)}\t$module")
         // commit (not apply): the process restarts straight after
-        prefs.edit().putStringSet("apps", set).commit()
+        prefs.edit().putStringSet(appsKey, set).commit()
         Toast.makeText(this, "Added ${prettyName(module)}. Restarting the OS…", Toast.LENGTH_SHORT).show()
         restart()
     }
@@ -347,8 +389,8 @@ class BlackBerryActivity : Activity() {
     }
 
     /** New modules or a new OS need a fresh boot: restart this process. */
-    private fun restart() {
-        startActivity(Intent(this, BlackBerryActivity::class.java))
+    private fun restart(game: String? = null) {
+        startActivity(Intent(this, BlackBerryActivity::class.java).apply { if (game != null) putExtra("game_id", game) })
         finish()
         Process.killProcess(Process.myPid())
     }
@@ -357,7 +399,7 @@ class BlackBerryActivity : Activity() {
 
     private fun bootMachine() {
         if (machine != null) return
-        val m = BbMachine(osDir.path)
+        val m = BbMachine(osDir.path, dev.id, dev.w, dev.h)
         m.onFrame = { screen?.postInvalidate() }
         val err = m.start()
         if (err != null) { showImport("The OS could not start: $err"); return }
@@ -527,8 +569,12 @@ class BlackBerryActivity : Activity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         val want = intent.getStringExtra("game_id") ?: return
+        if (!::dev.isInitialized) return
         val m = findModule(want)
-        if (m != null && machine != null) play(m.first, m.second)
+        if (m != null && machine != null) { play(m.first, m.second); return }
+        // on the other handheld: become it
+        val other = if (m == null) devices.firstOrNull { it !== dev && findModule(want, it) != null } else null
+        if (other != null) switchTo(other, want)
         else Toast.makeText(this, "No game called \"$want\"", Toast.LENGTH_LONG).show()
     }
 

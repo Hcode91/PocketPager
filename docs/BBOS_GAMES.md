@@ -87,7 +87,7 @@ promise every level plays right.
 | N.O.V.A | Starts: reaches its title screen or menu | N.O.V.A_ |
 | N.O.V.A. 3 | Starts: reaches its title screen or menu | N.O.V.A. 3/N.O.V.A 3/N.O.V.A 3 |
 | Need for Speed Shift (9700) | Starts: reaches its title screen or menu | Need for Speed Shift (9700) |
-| need-for-speed-shift-bbos-7 | Not yet: an OS 7 game (needs OpenGL ES, which the Bold 9000 does not have; the 9700 build works) |  |
+| need-for-speed-shift-bbos-7 | An OS 7 game: not for the Bold 9000 (no OpenGL ES; the 9700 build works there). On the Bold 9900 it reaches its menu and a race | nfs10 |
 | Next level pack 2 | Starts: reaches its title screen or menu | Next_level_pack_2 |
 | Next v1.6 | Starts: reaches its title screen or menu | Next v1.6/Next v1.6 |
 | NOVA 87 | Starts: reaches its title screen or menu | NOVA_87/NOVA |

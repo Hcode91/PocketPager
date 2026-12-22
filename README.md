@@ -50,14 +50,14 @@ everything else.
 
 No RIM firmware or software is included in this repository.
 
-## Bold 9000 (BlackBerry OS 5)
+## Bold 9000 and Bold 9900 (BlackBerry OS 5 and 7)
 
 A second family runs RIM's later Java handhelds at the OS level: our own VM
 (`core/bbos`) loads RIM's `.cod` modules and runs the real OS 5.0 for the
 Bold 9000, with the device's native services written in C. BrickBreaker
 plays; other built-in games are in progress.
 
-1. In the app tap **Bold 9000 (BlackBerry OS 5)**.
+1. In the app tap **Bold 9000 and Bold 9900 (BlackBerry OS 5 and 7)**.
 2. Tap **Import OS installer** and choose RIM's Windows installer for the
    Bold 9000 (`9000M_PBr5.0.0_..._Wind.exe`). The app unpacks its 2,300
    modules (about 100 MB); the installer is not kept.
@@ -76,6 +76,14 @@ plays; other built-in games are in progress.
    first save also writes a shared base file (about 75 MB); each slot then
    holds only what differs from it, usually well under 1 MB. Saves belong
    to the app build that made them: after an update, older ones won't load.
+
+**Bold 9900 (OS 7.1).** *Switch to the Bold 9900* in the game list makes the
+app a second handheld with its own OS, games and saves: 640x480, a
+touchscreen, and OpenGL ES 1.1 drawn in software, for games built for OS 6
+and 7. Import RIM's OS 7.1 installer for the 9900 (about 270 MB) the same
+way. It is early: Need for Speed Shift's OS 7 build reaches its 3D menu and
+a race in testing on a PC; there is no sound yet, and speed on a phone is
+untested. A game started by name opens on whichever handheld has it.
 
 Pager models: each of the 850, 857, 950 and 957 keeps its own saved device. **Model** switches
 between the ones set up, and a launch request with `game_id` set to `850`, `857`, `950` or `957`
