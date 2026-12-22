@@ -26,11 +26,11 @@
 /* ------------------------------------------------------------------ */
 /* the LCD                                                             */
 
-BBDevice g_bbDev = { BB_DEV_BOLD9000, 480, 320, 0x84000e07u, "5.2.0.64", 6417 };
+BBDevice g_bbDev = { BB_DEV_BOLD9000, 480, 320, 0x84000e07u, "5.2.0.64", 6417, 0 };
 void bb_set_device(int id) {
     static const BBDevice devs[] = {
-        { BB_DEV_BOLD9000, 480, 320, 0x84000e07u, "5.2.0.64", 6417 },    /* 222 dpi is the real figure; games were tuned to this one */
-        { BB_DEV_BOLD9900, 640, 480, 0x07001204u, "5.1.0.692", 11220 },  /* 285 dpi */
+        { BB_DEV_BOLD9000, 480, 320, 0x84000e07u, "5.2.0.64", 6417, 0 }, /* 222 dpi is the real figure; games were tuned to this one */
+        { BB_DEV_BOLD9900, 640, 480, 0x07001204u, "5.1.0.692", 11220, 1 },  /* 285 dpi */
     };
     for (unsigned i = 0; i < sizeof devs / sizeof devs[0]; i++) if (devs[i].id == id) g_bbDev = devs[i];
 }

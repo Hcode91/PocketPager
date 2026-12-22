@@ -485,7 +485,25 @@ NAT(tb_getCallingClasses) {
 typedef struct DevMsg { int32_t device, event, sub, len, ptr, d0, d1; ref_t o0, o1; } DevMsg;
 static DevMsg g_q[1024]; static int g_qh, g_qt;
 
+static void post_one(BBVM *vm, int device, int event, int sub, int d0, int d1, ref_t o0, ref_t o1);
 void nat_post_message(BBVM *vm, int device, int event, int sub, int d0, int d1, ref_t o0, ref_t o1) {
+    extern int g_bLater; extern void bbg_layout(BBVM *);
+    if (device == 61) {
+        /* OS 6/7 touchscreens (no clicking screen): the system tracks each finger
+         * with its own down (0x3510) and up (0x3511) notices around the touch
+         * events, and drops touch events for a finger it has not seen go down. */
+        bbg_layout(vm);
+        if (g_bLater) {
+            if (event == 0x3504 || event == 0x3505) return;
+            if (event == 0x3501) post_one(vm, device, 0x3510, sub, d0, d1, 0, 0);
+            post_one(vm, device, event, sub, d0, d1, o0, o1);
+            if (event == 0x3502) post_one(vm, device, 0x3511, sub, d0, d1, 0, 0);
+            return;
+        }
+    }
+    post_one(vm, device, event, sub, d0, d1, o0, o1);
+}
+static void post_one(BBVM *vm, int device, int event, int sub, int d0, int d1, ref_t o0, ref_t o1) {
     int nt = (g_qt + 1) % 1024;
     if (nt == g_qh) return;   /* full: drop */
     DevMsg *m = &g_q[g_qt];

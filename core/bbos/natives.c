@@ -513,6 +513,9 @@ NAT(su_compare) {
     ret[0] = (uint32_t)((int)nx - (int)ny);
     return NAT_OK;
 }
+/* TouchEventInternal.getUnpackedX/Y(point) (OS 6/7): a touch point is packed y << 12 | x */
+NAT(te_unpackX) { UNUSED; ret[0] = a[0] & 0xfff; return NAT_OK; }
+NAT(te_unpackY) { UNUSED; ret[0] = (a[0] >> 12) & 0xfff; return NAT_OK; }
 NAT(su_isASCII) {
     UNUSED;
     Obj *s = need(vm, t, a[0]); if (!s) return NAT_THROWN;
@@ -671,6 +674,8 @@ const NatEnt kNativesLang[] = {
     { "net.rim.device.api.util.StringUtilities.hashCodeNative", su_hashCodeNative },
     { "net.rim.device.api.util.StringUtilities.indexOf", su_indexOf },
     { "net.rim.device.api.util.StringUtilities.compareToIgnoreCase", su_compareToIgnoreCase },
+    { "net.rim.device.api.ui.TouchEventInternal.getUnpackedX", te_unpackX },
+    { "net.rim.device.api.ui.TouchEventInternal.getUnpackedY", te_unpackY },
     { "net.rim.device.api.util.StringUtilities.compare(Ljava.lang.String;IILjava.lang.String;IIIIII)", su_compare },
     { "net.rim.device.api.util.StringUtilities.comparePercentEncodedString(Ljava.lang.String;IILjava.lang.String;IIIIII)", su_compare },
     { "net.rim.device.api.util.StringUtilities.compareToHandleSpecialChars", str_compareTo },
@@ -768,7 +773,8 @@ NAT(hook_groups_own) {
  * only once the screen has actually been touched, so keyboard games stay as
  * they are and touch-only games get their taps. */
 int g_bbTouchUsed;
-NAT(hook_touch_supported) { UNUSED; ret[0] = g_bbTouchUsed ? 1 : 0; return NAT_OK; }
+#include "bbgfx.h"
+NAT(hook_touch_supported) { UNUSED; ret[0] = g_bbTouchUsed || g_bbDev.touch ? 1 : 0; return NAT_OK; }
 /* GameCanvas(suppressKeyEvents): MIDP makes it a setting of each canvas, but
  * the OS keeps one flag that the last GameCanvas constructed sets. A game
  * that builds its play canvas (suppressing) while its title canvas (not
@@ -859,6 +865,7 @@ static const NatEnt kHooks[] = {
     { "net.rim.blackberry.api.homescreen.HomeScreen.setName", hook_nop },
     { "net.rim.device.api.system.CodeModuleGroupManager.loadAll", hook_groups_own },
     { "net.rim.device.api.ui.Touchscreen.isSupported", hook_touch_supported },
+    { "net.rim.device.api.system.capability.DeviceCapability.isTouchscreenSupported", hook_touch_supported },
     { "net.rim.device.internal.lcdui.Lcdui.setSuppressKeyEvents", hook_set_suppress },
     { "net.rim.device.internal.lcdui.Lcdui.getSuppressKeyEvents", hook_get_suppress },
     { NULL, NULL }

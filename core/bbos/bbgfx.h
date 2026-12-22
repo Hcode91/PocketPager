@@ -11,6 +11,7 @@ typedef struct BBDevice {
     uint32_t hwId;
     const char *platform;   /* platform version string */
     int ppm;                /* pixels per metre */
+    int touch;              /* has a touchscreen */
 } BBDevice;
 extern BBDevice g_bbDev;
 void bb_set_device(int id);
