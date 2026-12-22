@@ -122,6 +122,21 @@ int main(int argc, char **argv) {
     if (getenv("BBTRACEAFTER")) vm->traceAfter = strtoull(getenv("BBTRACEAFTER"), NULL, 10);
     if (getenv("BBEXLOG")) vm->exLog = 1;
     if (getenv("BBTRACEPC")) { unsigned lo = 0, hi = 0; if (sscanf(getenv("BBTRACEPC"), "%u-%u", &lo, &hi) == 2) { vm->tracePcLo = lo; vm->tracePcHi = hi; } }
+    if (getenv("BBSIGS")) {   /* BBSIGS=class[,class]: list a class's methods with their signatures, then exit */
+        for (int ai = 1; ai < argc; ai++) if (!strcmp(argv[ai], "-d") && ai + 1 < argc) vm_add_dir(vm, argv[++ai]);
+        char list[1024]; snprintf(list, sizeof list, "%s", getenv("BBSIGS"));
+        for (char *sv = NULL, *cn = strtok_r(list, ",", &sv); cn; cn = strtok_r(NULL, ",", &sv)) {
+            BBClass *k = vm_find_class_installed(vm, cn);
+            if (!k) { printf("no class %s\n", cn); continue; }
+            BBRoutine **sets[3] = { k->v, k->nv_, k->s }; int ns[3] = { k->nv, k->nnv, k->ns };
+            for (int si = 0; si < 3; si++) for (int ri = 0; ri < ns[si]; ri++) {
+                BBRoutine *r = sets[si][ri]; char sig[384];
+                vm_sig(vm, r->mod, r->proto, !r->isStatic, sig, sizeof sig);
+                printf("%s.%s(%s) size %d args %d ret %d\n", cn, r->name, sig, r->size, r->nargs, r->ret);
+            }
+        }
+        return 0;
+    }
     int i = 1;
     long long budget = 50000000;
     const char *inp = NULL; int sinceInput = 0;   /* locals: a loaded state must not rewind the script */

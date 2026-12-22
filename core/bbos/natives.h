@@ -54,4 +54,5 @@ extern const NatEnt kNativesCrypto[];
 extern const NatEnt kNativesGfx[];
 extern const NatEnt kNativesMisc[];
 extern const NatEnt kNativesFont[];
+extern const NatEnt kNativesGl[];
 #endif

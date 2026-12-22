@@ -1390,6 +1390,96 @@ NAT(bm7_convert) {
     return NAT_OK;
 }
 
+/* ------------------------------------------------------------------ */
+/* for the 3D layer (natives_gl.c)                                      */
+
+static int obj_is(BBVM *vm, ref_t r, const char *full) {
+    Obj *o = vm_obj(vm, r);
+    if (!o || o->kind != OK_INST) return 0;
+    for (const BBClass *k = o->cls; k; k = k->super) if (k->full && !strcmp(k->full, full)) return 1;
+    return 0;
+}
+/* Show a finished 3D frame (ARGB, top row first) on whatever its surface
+ * was created for: a Graphics, a Bitmap, a window, or the screen. */
+int bbg_present_argb(BBVM *vm, ref_t target, const uint32_t *argb, int w, int h) {
+    bbg_layout(vm);
+    if (obj_is(vm, target, "net.rim.device.api.ui.Graphics")) {
+        GCtx c;
+        if (!gctx(vm, target, &c)) return 0;
+        for (int y = 0; y < h; y++) {
+            int dy = y + c.ty;
+            if (dy < c.cy0 || dy >= c.cy1) continue;
+            for (int x = 0; x < w; x++) {
+                int dx = x + c.tx;
+                if (dx < c.cx0 || dx >= c.cx1) continue;
+                uint32_t v = argb[(size_t)y * (size_t)w + x];
+                if (c.s.bpp == 32) surf_put_argb(&c.s, dx, dy, v | 0xff000000u); else surf_put(&c.s, dx, dy, v & 0xffffff);
+            }
+        }
+        if (c.s.fb) g_frame++;
+        else if (c.s.raw) win_compose(vm);
+        return 1;
+    }
+    if (obj_is(vm, target, "net.rim.device.api.system.Bitmap")) {
+        Surf s;
+        if (!surf_bitmap(vm, target, &s)) return 0;
+        for (int y = 0; y < h && y < s.h; y++)
+            for (int x = 0; x < w && x < s.w; x++) {
+                uint32_t v = argb[(size_t)y * (size_t)w + x];
+                if (s.bpp == 32) surf_put_argb(&s, x, y, v | 0xff000000u); else surf_put(&s, x, y, v & 0xffffff);
+            }
+        return 1;
+    }
+    Obj *o = vm_obj(vm, target);
+    Win *win = NULL;
+    if (o && o->kind == OK_INST && g_bLater) {
+        /* a window, or a graphics surface whose field 1 is its window */
+        win = win_of(vm, target);
+        if (!win && o->len > 11) win = win_of(vm, o->d[1]);
+    }
+    if (getenv("BBGLLOG")) {
+        static int n;
+        if (n++ < 5) fprintf(stderr, "present: win %d size %dx%d at %d,%d visible %d on display %d parent %d alpha %d\n", win ? win->id : -1,
+                             win ? win->w : 0, win ? win->h : 0, win ? win->x : 0, win ? win->y : 0, win ? win->visible : 0, win ? win->onDisplay : 0, win ? win->parent : 0, win ? win->alpha : 0);
+    }
+    if (win && win_ensure_buf(win)) {
+        for (int y = 0; y < h && y < win->bh; y++) {
+            uint8_t *r = win->buf + (size_t)y * (size_t)win->bw * 4;
+            for (int x = 0; x < w && x < win->bw; x++) {
+                uint32_t v = argb[(size_t)y * (size_t)w + x];
+                r[4 * x] = (uint8_t)v; r[4 * x + 1] = (uint8_t)(v >> 8); r[4 * x + 2] = (uint8_t)(v >> 16); r[4 * x + 3] = 255;
+            }
+        }
+        win_compose(vm);
+        return 1;
+    }
+    for (int y = 0; y < h && y < BB_SCREEN_H; y++)
+        for (int x = 0; x < w && x < BB_SCREEN_W; x++) g_fb[(size_t)y * BB_SCREEN_W + x] = rgb_to_565(argb[(size_t)y * (size_t)w + x]);
+    g_frame++;
+    return 1;
+}
+/* A bitmap (or the part of it an XYRect names) as ARGB pixels, top row
+ * first; the caller frees the result. */
+uint32_t *bbg_bitmap_argb(BBVM *vm, ref_t bmp, ref_t rect, int *w, int *h, int *hasAlpha) {
+    Surf s, al;
+    if (!surf_bitmap(vm, bmp, &s)) return NULL;
+    int plane = bmp_alpha_plane(vm, bmp, &al);
+    int x0 = 0, y0 = 0, rw = s.w, rh = s.h;
+    Obj *r = vm_obj(vm, rect);
+    if (r && r->kind == OK_INST && r->len >= 4) { x0 = (int)r->d[0]; y0 = (int)r->d[1]; rw = (int)r->d[2]; rh = (int)r->d[3]; }
+    if (x0 < 0 || y0 < 0 || rw <= 0 || rh <= 0 || x0 + rw > s.w || y0 + rh > s.h || rw > 4096 || rh > 4096) return NULL;
+    uint32_t *px = malloc((size_t)rw * (size_t)rh * 4);
+    if (!px) return NULL;
+    for (int y = 0; y < rh; y++)
+        for (int x = 0; x < rw; x++) {
+            uint32_t v = surf_get(&s, x0 + x, y0 + y);
+            if (s.bpp < 16) v = v << 16 | v << 8 | v;
+            px[(size_t)y * (size_t)rw + x] = (uint32_t)src_alpha(&s, plane, &al, x0 + x, y0 + y) << 24 | (v & 0xffffff);
+        }
+    *w = rw; *h = rh; *hasAlpha = s.a32 || plane;
+    return px;
+}
+
 const NatEnt kNativesGfx[] = {
     { "net.rim.device.internal.ui.framework.WindowImpl.create0", win_create },
     { "net.rim.device.internal.ui.framework.WindowImpl.destroy0", win_destroy },

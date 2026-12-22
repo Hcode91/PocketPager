@@ -678,7 +678,7 @@ NativeFn natives_lookup(BBVM *vm, BBRoutine *r) {
     snprintf(nm, sizeof nm, "%s.%s", r->cls ? r->cls->full : "?", r->name);
     vm_sig(vm, r->mod, r->proto, !r->isStatic, sig, sizeof sig);
     snprintf(full, sizeof full, "%s(%s)", nm, sig);
-    static const NatEnt *tables[] = { kNativesLang, kNativesRim, kNativesVm, kNativesSys, kNativesCrypto, kNativesGfx, kNativesMisc, kNativesFont, NULL };
+    static const NatEnt *tables[] = { kNativesLang, kNativesRim, kNativesVm, kNativesSys, kNativesCrypto, kNativesGfx, kNativesMisc, kNativesFont, kNativesGl, NULL };
     for (int ti = 0; tables[ti]; ti++) for (const NatEnt *e = tables[ti]; e->name; e++) if (!strcmp(e->name, full)) return e->fn;
     for (int ti = 0; tables[ti]; ti++) for (const NatEnt *e = tables[ti]; e->name; e++) if (!strcmp(e->name, nm)) return e->fn;
     if (g_logMissing) { vm_log(vm, "native missing: %s", full); if ((vm->trace & 128) && vm->cur) vm_backtrace(vm, vm->cur); }
