@@ -268,8 +268,13 @@ static void win_compose(BBVM *vm) {
     Win *order[WIN_MAX]; int n = 0;
     for (int i = 0; i < WIN_MAX; i++) if (g_win[i].used && g_win[i].buf) order[n++] = &g_win[i];
     for (int i = 1; i < n; i++) { Win *k = order[i]; int j = i; while (j > 0 && order[j - 1]->z > k->z) { order[j] = order[j - 1]; j--; } order[j] = k; }
-    int W = BB_SCREEN_W, H = BB_SCREEN_H, drew = 0;
-    for (int i = 0; i < n; i++) {
+    int W = BB_SCREEN_W, H = BB_SCREEN_H, drew = 0, first = 0;
+    /* nothing under an opaque window that covers the screen can show */
+    for (int i = n - 1; i > 0; i--) {
+        Win *w = order[i]; int ox, oy;
+        if (win_origin(w, &ox, &oy) && w->alpha >= 255 && !w->srcAlpha && ox <= 0 && oy <= 0 && ox + w->bw >= W && oy + w->bh >= H) { first = i; break; }
+    }
+    for (int i = first; i < n; i++) {
         Win *w = order[i]; int ox, oy;
         if (!win_origin(w, &ox, &oy) || w->alpha <= 0) continue;
         if (!drew) { memset(g_fb, 0, (size_t)W * H * 2); drew = 1; }

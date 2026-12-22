@@ -322,10 +322,22 @@ static int egl_present(BBVM *vm, EglSurf *s) {
     return bbg_present_argb(vm, s->target, s->color, s->w, s->h);
 }
 /* eglSwapBuffersImpl(this, display, surface) */
+static uint64_t g_eglLastSwap;
 NAT(egl_swapBuffers) {
     UNUSED;
     EglSurf *s = egl_surf(vm, a[2]);
     if (!s) { g_eglError = EGL_BAD_SURFACE; ret[0] = 0; return NAT_OK; }
+    /* a swap waits for the display's next refresh (60 Hz), as on the device:
+     * without that a game's render loop spins and starves its other threads */
+    if (t->waitCount < 0) t->waitCount = 0;
+    else {
+        uint64_t now = nat_now(vm);
+        if (g_eglLastSwap && now >= g_eglLastSwap && now < g_eglLastSwap + 16) {
+            t->state = TS_SLEEP; t->wakeAt = g_eglLastSwap + 16; t->waitCount = 0;
+            return NAT_BLOCK;
+        }
+    }
+    g_eglLastSwap = nat_now(vm);
     egl_present(vm, s);
     ret[0] = 1;
     return NAT_OK;

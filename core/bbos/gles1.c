@@ -993,6 +993,24 @@ static void sample(const Tex *t, float s, float tt, float *o) {
     uint32_t c = t->px[(size_t)y * (size_t)t->w + x];
     o[0] = (float)((c >> 16) & 255); o[1] = (float)((c >> 8) & 255); o[2] = (float)(c & 255); o[3] = (float)(c >> 24);
 }
+/* the same sample as packed ARGB, for the fast path */
+static inline uint32_t sample_u32(const Tex *t, float s, float tt) {
+    if (t->magF == GL_LINEAR) {
+        float u = s * (float)t->w - 0.5f, v = tt * (float)t->h - 0.5f;
+        int x0 = ifloor(u), y0 = ifloor(v);
+        unsigned fx = (unsigned)((u - (float)x0) * 256.0f), fy = (unsigned)((v - (float)y0) * 256.0f);
+        int xa = wrap(x0, t->w, t->wrapS), xb = wrap(x0 + 1, t->w, t->wrapS), ya = wrap(y0, t->h, t->wrapT), yb = wrap(y0 + 1, t->h, t->wrapT);
+        uint32_t c00 = t->px[(size_t)ya * (size_t)t->w + xa], c10 = t->px[(size_t)ya * (size_t)t->w + xb];
+        uint32_t c01 = t->px[(size_t)yb * (size_t)t->w + xa], c11 = t->px[(size_t)yb * (size_t)t->w + xb];
+        if (c00 == c10 && c00 == c01 && c00 == c11) return c00;
+        unsigned w11 = fx * fy >> 8, w10 = fx - w11, w01 = fy - w11, w00 = 256 - fx - fy + w11;
+        uint32_t rb = ((c00 & 0xff00ff) * w00 + (c10 & 0xff00ff) * w10 + (c01 & 0xff00ff) * w01 + (c11 & 0xff00ff) * w11) >> 8;
+        uint32_t ag = ((c00 >> 8) & 0xff00ff) * w00 + ((c10 >> 8) & 0xff00ff) * w10 + ((c01 >> 8) & 0xff00ff) * w01 + ((c11 >> 8) & 0xff00ff) * w11;
+        return (rb & 0xff00ff) | (ag & 0xff00ff00u);
+    }
+    int x = wrap(ifloor(s * (float)t->w), t->w, t->wrapS), y = wrap(ifloor(tt * (float)t->h), t->h, t->wrapT);
+    return t->px[(size_t)y * (size_t)t->w + x];
+}
 /* one combiner argument, 0..255 */
 static void comb_arg(const Unit *u, unsigned src, unsigned op, const float *tex, const float *prev, const float *prim, float *o, int alphaOnly) {
     float k[4] = { u->envColor[0] * 255, u->envColor[1] * 255, u->envColor[2] * 255, u->envColor[3] * 255 };
@@ -1159,6 +1177,20 @@ static void raster(const V *v0, const V *v1, const V *v2, int cullable) {
     uint32_t keep = (G.maskA ? 0 : 0xff000000u) | (G.maskR ? 0 : 0xff0000u) | (G.maskG ? 0 : 0xff00u) | (G.maskB ? 0 : 0xffu);
     float fogc[3] = { G.fogColor[0] * 255, G.fogColor[1] * 255, G.fogColor[2] * 255 };
     float aref = G.alphaRef * 255.0f;
+    /* the common case gets an integer path: at most one texture that modulates
+     * or replaces, no fog, and either no blending or one of the two usual
+     * "over" blends */
+    int blendOver = G.enBlend && G.blendS == GL_SRC_ALPHA && G.blendD == GL_ONE_MINUS_SRC_ALPHA;
+    int blendPre = G.enBlend && G.blendS == GL_ONE && G.blendD == GL_ONE_MINUS_SRC_ALPHA;
+    int fast = !G.enFog && !t1 && !keep && colorWrite && (!t0 || G.u[0].mode == GL_MODULATE || G.u[0].mode == GL_REPLACE)
+            && (!G.enBlend || blendOver || blendPre);
+    int texRgb = t0 && t0->fmt != GL_ALPHA, texA = t0 && t0->fmt != GL_RGB && t0->fmt != GL_LUMINANCE;
+    int replace = t0 && G.u[0].mode == GL_REPLACE;
+    int flatCol = dx[A_R] == 0 && dy[A_R] == 0 && dx[A_G] == 0 && dy[A_G] == 0 && dx[A_B] == 0 && dy[A_B] == 0 && dx[A_A] == 0 && dy[A_A] == 0 && !persp;
+    unsigned fc[4] = { 255, 255, 255, 255 };
+    if (flatCol) for (int k = 0; k < 4; k++) { float c = at[a][A_R + k] * wconst; fc[k] = c <= 0 ? 0 : c >= 255 ? 255 : (unsigned)(c + 0.5f); }
+    int white = flatCol && fc[0] == 255 && fc[1] == 255 && fc[2] == 255 && fc[3] == 255;
+    unsigned iaref = (unsigned)(aref + 0.5f);
 
     for (int y = y0; y < y1; y++) {
         float e[3] = { e0[0] + ey[0] * (float)(y - y0), e0[1] + ey[1] * (float)(y - y0), e0[2] + ey[2] * (float)(y - y0) };
@@ -1173,6 +1205,45 @@ static void raster(const V *v0, const V *v1, const V *v2, int cullable) {
         for (; x < x1; x++, e[0] += ex[0], e[1] += ex[1], e[2] += ex[2]) {
             if (!((e[0] > 0 || (e[0] == 0 && tl[0])) && (e[1] > 0 || (e[1] == 0 && tl[1])) && (e[2] > 0 || (e[2] == 0 && tl[2])))) break;
             float z = v[A_Z] + zoff;
+            if (fast) {
+                if (!depthTest || cmp(G.depthFunc, z, drow[x])) {
+                    float w = persp ? 1.0f / v[A_IW] : wconst;
+                    unsigned cr = fc[0], cg = fc[1], cb = fc[2], ca = fc[3];
+                    if (!flatCol) {
+                        float f;
+                        f = v[A_R] * w; cr = f <= 0 ? 0 : f >= 255 ? 255 : (unsigned)f;
+                        f = v[A_G] * w; cg = f <= 0 ? 0 : f >= 255 ? 255 : (unsigned)f;
+                        f = v[A_B] * w; cb = f <= 0 ? 0 : f >= 255 ? 255 : (unsigned)f;
+                        f = v[A_A] * w; ca = f <= 0 ? 0 : f >= 255 ? 255 : (unsigned)f;
+                    }
+                    if (t0) {
+                        uint32_t tc = sample_u32(t0, v[A_S0] * w, v[A_T0] * w);
+                        unsigned tr = (tc >> 16) & 255, tg = (tc >> 8) & 255, tb = tc & 255, ta = tc >> 24;
+                        if (replace || white) { if (texRgb) { cr = tr; cg = tg; cb = tb; } if (texA) ca = ta; }
+                        else {
+                            if (texRgb) { cr = (cr * tr + 127) / 255; cg = (cg * tg + 127) / 255; cb = (cb * tb + 127) / 255; }
+                            if (texA) ca = (ca * ta + 127) / 255;
+                        }
+                    }
+                    if (!G.enAlpha || cmp(G.alphaFunc, (float)ca, (float)iaref)) {
+                        if (!G.enBlend || (ca == 255 && blendOver)) crow[x] = (uint32_t)ca << 24 | cr << 16 | cg << 8 | cb;
+                        else if (ca || blendPre) {
+                            uint32_t dc = crow[x];
+                            unsigned ia = 255 - ca, dr = (dc >> 16) & 255, dg = (dc >> 8) & 255, db = dc & 255, da = dc >> 24;
+                            if (blendOver) { cr = (cr * ca + dr * ia + 127) / 255; cg = (cg * ca + dg * ia + 127) / 255; cb = (cb * ca + db * ia + 127) / 255; ca = (ca * ca + da * ia + 127) / 255; }
+                            else {
+                                cr += (dr * ia + 127) / 255; cg += (dg * ia + 127) / 255; cb += (db * ia + 127) / 255; ca += (da * ia + 127) / 255;
+                                if (cr > 255) cr = 255;
+                                if (cg > 255) cg = 255;
+                                if (cb > 255) cb = 255;
+                                if (ca > 255) ca = 255;
+                            }
+                            crow[x] = (uint32_t)ca << 24 | cr << 16 | cg << 8 | cb;
+                        }
+                        if (depthWrite) drow[x] = z;
+                    }
+                }
+            } else
             if (!depthTest || cmp(G.depthFunc, z, drow[x])) {
                 float w = persp ? 1.0f / v[A_IW] : wconst;
                 float col[4] = { v[A_R] * w, v[A_G] * w, v[A_B] * w, v[A_A] * w }, prim[4], tx[4];
