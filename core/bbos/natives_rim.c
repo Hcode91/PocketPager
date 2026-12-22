@@ -158,6 +158,8 @@ NAT(sw_capable) {
     int cap = (int)a[0];
     if (getenv("BBCAPLOG")) vm_log(vm, "isSoftwareCapable(%d)", cap);
     ret[0] = cap == 2;
+    /* OS 6/7: the media module refuses to register any player without 8 */
+    { extern int g_bLater; extern void bbg_layout(BBVM *); bbg_layout(vm); if (g_bLater && cap == 8) ret[0] = 1; }
     return NAT_OK;
 }
 
