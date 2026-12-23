@@ -1,13 +1,17 @@
 package com.hcode91.pocketpager
 
 import android.graphics.Bitmap
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioTrack
 import android.os.SystemClock
 
 /**
  * Runs the BlackBerry OS on a background thread. Every call into the VM
  * goes through [lock], so input from the UI thread lands between slices.
  */
-class BbMachine(private val osDir: String, private val device: Int, val width: Int, val height: Int) {
+class BbMachine(private val osDir: String, private val device: Int, val width: Int, val height: Int,
+                private val soundFont: String = "") {
     val lock = Object()
     val bitmap: Bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
     private val pixels = IntArray(width * height)
@@ -36,6 +40,7 @@ class BbMachine(private val osDir: String, private val device: Int, val width: I
     fun start(): String? {
         val err = synchronized(lock) {
             BbNative.setDevice(device)
+            BbNative.setSoundFont(soundFont)
             BbNative.start(osDir)
         }
         if (err != null) return err
@@ -64,6 +69,49 @@ class BbMachine(private val osDir: String, private val device: Int, val width: I
         }
     }
 
+    // ---- sound ---------------------------------------------------------------
+    // The VM thread makes the handheld's sound itself, a little ahead of what is
+    // playing: each pass tops the track up to about 90 ms queued.
+
+    private val rate = 44100
+    private val ahead = rate * 90 / 1000
+    private val pcm = ShortArray(4096 * 2)
+    private var track: AudioTrack? = null
+    private var written = 0L
+    private var quiet = 0
+
+    private fun openTrack(): AudioTrack? = try {
+        val min = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_STEREO, AudioFormat.ENCODING_PCM_16BIT)
+        AudioTrack.Builder()
+            .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME)
+                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
+            .setAudioFormat(AudioFormat.Builder().setSampleRate(rate).setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO).build())
+            .setBufferSizeInBytes(maxOf(min, rate * 4 / 4))   // a quarter of a second
+            .setTransferMode(AudioTrack.MODE_STREAM)
+            .build().also { it.play(); written = 0 }
+    } catch (e: Exception) { null }
+
+    /** Called with [lock] held, after each slice of the VM. */
+    private fun pumpAudio() {
+        if (!booted) return
+        val t = track ?: openTrack()?.also { track = it } ?: return
+        val queued = (written - (t.playbackHeadPosition.toLong() and 0xffffffffL)).coerceAtLeast(0)
+        var want = (ahead - queued).toInt().coerceAtMost(4096)
+        if (want < 256) return
+        val any = BbNative.audio(pcm, want)
+        // nothing playing: after half a second of silence stop feeding the track
+        quiet = if (any != 0) 0 else quiet + want
+        if (quiet > rate / 2) return
+        val n = t.write(pcm, 0, want * 2, AudioTrack.WRITE_NON_BLOCKING)
+        if (n > 0) written += n / 2
+    }
+
+    private fun closeTrack() {
+        track?.let { try { it.pause(); it.flush(); it.release() } catch (e: Exception) {} }
+        track = null
+    }
+
     private fun loop() {
         var lastStatus = 0L
         while (running) {
@@ -75,6 +123,7 @@ class BbMachine(private val osDir: String, private val device: Int, val width: I
                     onBooted?.invoke()
                 }
                 stepLaunch()
+                pumpAudio()
                 val f = BbNative.render(pixels)
                 if (f != lastFrame) {
                     lastFrame = f
@@ -95,6 +144,7 @@ class BbMachine(private val osDir: String, private val device: Int, val width: I
             }
             if (rc == 1) SystemClock.sleep(4)
         }
+        closeTrack()
     }
 
     /** launch → wait for the process → ask the OS to bring it forward */

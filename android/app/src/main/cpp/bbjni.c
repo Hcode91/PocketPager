@@ -48,6 +48,8 @@ static struct {
     void (*click)(int down);
     void (*touch)(int action, int x, int y);
     void (*tilt)(int x, int y, int z);
+    void (*set_soundfont)(const char *path);
+    int (*audio)(int16_t *out, int frames);
     int (*save)(const char *path, char *err, size_t errn);
     int (*load)(const char *path, char *err, size_t errn);
 } core;
@@ -78,7 +80,7 @@ static int load_core(void) {
     SYM(set_device, "bbh_set_device"); SYM(start, "bbh_start"); SYM(run, "bbh_run"); SYM(booted, "bbh_booted");
     SYM(instructions, "bbh_instructions"); SYM(status, "bbh_status"); SYM(screen, "bbh_screen");
     SYM(launch, "bbh_launch"); SYM(pid_of, "bbh_pid_of"); SYM(foreground, "bbh_foreground");
-    SYM(key, "bbh_key"); SYM(trackball, "bbh_trackball"); SYM(click, "bbh_click"); SYM(touch, "bbh_touch"); SYM(tilt, "bbh_tilt");
+    SYM(key, "bbh_key"); SYM(trackball, "bbh_trackball"); SYM(click, "bbh_click"); SYM(touch, "bbh_touch"); SYM(tilt, "bbh_tilt"); SYM(set_soundfont, "bbh_set_soundfont"); SYM(audio, "bbh_audio");
     SYM(save, "bbh_save"); SYM(load, "bbh_load");
 #undef SYM
     if (!core.start || !core.run || !core.save || !core.load || !core.set_device) {
@@ -162,6 +164,25 @@ JNIEXPORT jstring JNICALL FN(status)(JNIEnv *env, jclass c) {
 
 /* Copy the RGB565 screen into an ARGB int array; returns the
  * frame counter so the caller can skip unchanged frames. */
+/* ---- sound: 44.1 kHz stereo, pulled by the machine loop ---- */
+
+JNIEXPORT void JNICALL FN(setSoundFont)(JNIEnv *env, jclass c, jstring path) {
+    if (!load_core() || !core.set_soundfont) return;
+    const char *p = path ? (*env)->GetStringUTFChars(env, path, 0) : NULL;
+    core.set_soundfont(p ? p : "");
+    if (p) (*env)->ReleaseStringUTFChars(env, path, p);
+}
+
+/* Fills `frames` frames (two shorts each); returns 0 when they are all silence. */
+JNIEXPORT jint JNICALL FN(audio)(JNIEnv *env, jclass c, jshortArray out, jint frames) {
+    if (!load_core() || !core.audio) return 0;
+    if (frames <= 0 || (*env)->GetArrayLength(env, out) < frames * 2) return 0;
+    jshort *p = (*env)->GetShortArrayElements(env, out, 0);
+    int any = core.audio((int16_t *)p, frames);
+    (*env)->ReleaseShortArrayElements(env, out, p, 0);
+    return any;
+}
+
 JNIEXPORT jint JNICALL FN(render)(JNIEnv *env, jclass c, jintArray pixels) {
     if (!load_core()) return -1;
     int w, h, frame;

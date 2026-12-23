@@ -44,6 +44,10 @@ object BbNative {
     @JvmStatic external fun key(ch: Int, action: Int, status: Int)
     @JvmStatic external fun trackball(dx: Int, dy: Int)
     @JvmStatic external fun click(down: Boolean)
+    /** The SoundFont (.sf2) MIDI music is played with, before [start]; "" for none. */
+    @JvmStatic external fun setSoundFont(path: String)
+    /** Fills [frames] frames of 44.1 kHz stereo (two shorts each); 0 when all silence. */
+    @JvmStatic external fun audio(out: ShortArray, frames: Int): Int
     /** Accelerometer reading in RIM's units (1000 is 1 g): lying face up is
      *  (0, 0, -1000), left edge down is +x, top edge up is -y. Safe from any thread. */
     @JvmStatic external fun tilt(x: Int, y: Int, z: Int)

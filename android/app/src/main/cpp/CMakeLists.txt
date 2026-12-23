@@ -37,6 +37,7 @@ add_library(bbcore SHARED
     ${CORE}/bbos/natives_misc.c
     ${CORE}/bbos/natives_font.c
     ${CORE}/bbos/natives_gl.c
+    ${CORE}/bbos/natives_audio.c
     ${CORE}/bbos/gles1.c
     ${CORE}/bbos/blockcipher.c
     ${CORE}/bbos/bbhost.c

@@ -1,0 +1,4 @@
+TimGM6mb.sf2 is a General MIDI SoundFont by Tim Brechbill, distributed under
+the GNU General Public License, version 2 (https://www.gnu.org/licenses/old-licenses/gpl-2.0.html).
+It is shipped unmodified, as packaged by Debian (timgm6mb-soundfont) and the
+pretty_midi project. PocketPager uses it as the instruments for MIDI music.

@@ -4,6 +4,7 @@
  * instructions a second) and skips ahead whenever every thread waits, so
  * the boot takes as long as the CPU needs and no longer. Once booted the
  * clock follows real time. */
+#include "bbaudio.h"
 #include "bbhost.h"
 #include "vm.h"
 #include "natives.h"
@@ -34,6 +35,13 @@ int bbh_uptime(void) { return g_vm ? (int)(now_ms(NULL) - g_epoch) : 0; }
 
 static void host_log(void *ctx, const char *msg) { (void)ctx; fprintf(stderr, "%s\n", msg); }
 
+void bbh_set_soundfont(const char *path) { bba_set_soundfont(path); }
+int bbh_audio(int16_t *out, int frames) {
+    int any = bba_render(out, frames);
+    if (g_vm) bba_tick(g_vm);
+    return any;
+}
+void bbh_post(int device, int event, int sub) { if (g_vm) nat_post_message(g_vm, device, event, sub, 0, (int)bbh_uptime(), 0, 0); }
 void bbh_tilt(int x, int y, int z) { g_bbAccel[0] = x; g_bbAccel[1] = y; g_bbAccel[2] = z; }
 void bbh_set_device(int id) { if (!g_vm) bb_set_device(id); }
 

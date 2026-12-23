@@ -128,6 +128,22 @@ class BlackBerryActivity : Activity() {
             ?: list.firstOrNull { norm(it.second).contains(n) || norm(it.first).contains(n) }
     }
 
+    /**
+     * The instruments MIDI music is played with: the bundled SoundFont, copied out
+     * of the APK once because the core reads it as a file. "" if that fails (the
+     * music is then silent).
+     */
+    private fun soundFont(): String = try {
+        val f = File(filesDir, "bbos/$SOUNDFONT")
+        if (!f.exists()) {
+            f.parentFile?.mkdirs()
+            val tmp = File(f.path + ".new")
+            assets.open(SOUNDFONT).use { inp -> tmp.outputStream().use { inp.copyTo(it, 1 shl 16) } }
+            if (!tmp.renameTo(f)) throw java.io.IOException("rename")
+        }
+        f.path
+    } catch (e: Exception) { "" }
+
     /** Becomes the other handheld: a different OS, so a fresh process. */
     private fun switchTo(d: Device, game: String? = null) {
         prefs.edit().putInt("device", d.id).commit()
@@ -404,7 +420,7 @@ class BlackBerryActivity : Activity() {
 
     private fun bootMachine() {
         if (machine != null) return
-        val m = BbMachine(osDir.path, dev.id, dev.w, dev.h)
+        val m = BbMachine(osDir.path, dev.id, dev.w, dev.h, soundFont())
         m.onFrame = { screen?.postInvalidate() }
         val err = m.start()
         if (err != null) { showImport("The OS could not start: $err"); return }
@@ -647,6 +663,7 @@ class BlackBerryActivity : Activity() {
     }
 
     companion object {
+        private const val SOUNDFONT = "TimGM6mb.sf2"
         private const val REQ_OS = 11
         private const val REQ_APPS = 12
         const val POCKET_LAUNCH = "com.hcode91.pocket.LAUNCH_GAME"

@@ -3,6 +3,15 @@
 #include <stddef.h>
 #include <stdint.h>
 
+/* Sound: 44.1 kHz stereo. bbh_audio fills `frames` frames (two samples
+ * each) with whatever the handheld is playing; call it as time passes,
+ * between calls to bbh_run. bbh_set_soundfont names the SoundFont (.sf2)
+ * MIDI tunes are played with; without one they are silent. */
+#define BBH_AUDIO_RATE 44100
+void bbh_set_soundfont(const char *path);
+int bbh_audio(int16_t *out, int frames);
+/* Posts a raw OS message, for experiments from tools/bbhtest. */
+void bbh_post(int device, int event, int sub);
 /* The accelerometer reading, in RIM's units: 1000 is 1 g, and at rest it is
  * gravity (lying face up is 0, 0, -1000; left edge down is positive x, top
  * edge up is negative y). */

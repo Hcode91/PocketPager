@@ -15,6 +15,7 @@ android/.kotlin/
 tools/bbdump
 tools/bbrun
 tools/bbhtest
+tools/bbdump
 *.cod
 *.debug
 tools/bbrun_asan

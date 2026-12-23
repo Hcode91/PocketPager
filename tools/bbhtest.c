@@ -23,6 +23,11 @@ int main(int argc, char **argv) {
     if (argc < 7) { fprintf(stderr, "usage: bbhtest device osdir module seconds script outdir\n"); return 2; }
     char err[300] = "";
     bbh_set_device(atoi(argv[1]));
+    if (getenv("BBSF2")) bbh_set_soundfont(getenv("BBSF2"));
+    /* everything the handheld plays goes to OUTDIR/audio.wav (header filled in at the end) */
+    char wavName[512]; snprintf(wavName, sizeof wavName, "%s/audio.wav", argv[6]);
+    FILE *wav = fopen(wavName, "wb"); long wavFrames = 0; double wavT0 = 0;
+    if (wav) { char hdr[44] = { 0 }; fwrite(hdr, 1, 44, wav); }
     if (bbh_start(argv[2], err, sizeof err) < 0) { fprintf(stderr, "start: %s\n", err); return 1; }
     const char *module = argv[3]; double secs = atof(argv[4]);
     char script[2048]; snprintf(script, sizeof script, "%s", argv[5]);
@@ -46,13 +51,31 @@ int main(int argc, char **argv) {
                 if (end) *end = 0;
                 if (act && !strncmp(act + 1, "tap:", 4)) { sscanf(act + 5, "%d:%d", &ux, &uy); bbh_touch(BBH_TOUCH_DOWN, ux, uy); up = t + 0.12; fprintf(stderr, "tap %d,%d\n", ux, uy); }
                 else if (act && !strcmp(act + 1, "shot")) shot(argv[6], nshot++);
+                else if (act && !strcmp(act + 1, "click")) { bbh_click(1); bbh_click(0); fprintf(stderr, "click\n"); }
+                else if (act && !strncmp(act + 1, "key:", 4)) { int k = (int)strtol(act + 5, NULL, 0); bbh_key(k, BBH_PRESS, 0); fprintf(stderr, "key %d\n", k); }
+                else if (act && !strncmp(act + 1, "post:", 5)) { int d = 0, e = 0, s = 0; sscanf(act + 6, "%i:%i:%i", &d, &e, &s); bbh_post(d, e, s); fprintf(stderr, "post %d,0x%x,%d\n", d, e, s); }
                 else if (act && !strncmp(act + 1, "tilt:", 5)) { int x = 0, y = 0, z = 0; sscanf(act + 6, "%d:%d:%d", &x, &y, &z); bbh_tilt(x, y, z); fprintf(stderr, "tilt %d,%d,%d\n", x, y, z); }
                 next = end ? end + 1 : NULL;
             }
         }
         if (step == 2 && t - front > secs) break;
+        if (wav && step == 2) {
+            if (wavT0 == 0) wavT0 = front;
+            long due = (long)((now() - wavT0) * BBH_AUDIO_RATE) - wavFrames;
+            static int16_t buf[4096 * 2];
+            while (due > 0) { int n = due > 4096 ? 4096 : (int)due; bbh_audio(buf, n); fwrite(buf, 4, (size_t)n, wav); wavFrames += n; due -= n; }
+        }
         if (rc == 1) usleep(4000);
     }
     shot(argv[6], nshot);
+    if (wav) {
+        uint32_t bytes = (uint32_t)wavFrames * 4, v;
+        fseek(wav, 0, SEEK_SET);
+        fwrite("RIFF", 1, 4, wav); v = bytes + 36; fwrite(&v, 4, 1, wav); fwrite("WAVEfmt ", 1, 8, wav);
+        v = 16; fwrite(&v, 4, 1, wav); v = 0x00020001; fwrite(&v, 4, 1, wav); v = BBH_AUDIO_RATE; fwrite(&v, 4, 1, wav);
+        v = BBH_AUDIO_RATE * 4; fwrite(&v, 4, 1, wav); v = 0x00100004; fwrite(&v, 4, 1, wav);
+        fwrite("data", 1, 4, wav); fwrite(&bytes, 4, 1, wav); fclose(wav);
+        fprintf(stderr, "audio: %.1f s in %s\n", (double)wavFrames / BBH_AUDIO_RATE, wavName);
+    }
     return 0;
 }

@@ -16,6 +16,27 @@ static void dis(BBModule *m, BBRoutine *r) {
     while (pc < end) {
         int op; int z = cod_insn_size(m->code, pc, &op);
         printf("      %5u %-22s", pc, cod_op_name(op));
+        if (op == 0x2f) {
+            /* tableswitch: the first entry is the default, the rest follow from low + 1 */
+            int n = m->code[pc + 1] | m->code[pc + 2] << 8;
+            int32_t low = (int32_t)(m->code[pc + 3] | m->code[pc + 4] << 8 | m->code[pc + 5] << 16 | (uint32_t)m->code[pc + 6] << 24);
+            for (int i = 0; i < n; i++) {
+                const uint8_t *e = m->code + pc + 7 + i * 2;
+                if (i) printf(" %d->%u", low + i, pc + 7 + i * 2 + (uint32_t)(int16_t)(e[0] | e[1] << 8));
+                else printf(" default->%u", pc + 7 + (uint32_t)(int16_t)(e[0] | e[1] << 8));
+            }
+        } else
+        if (op == 0xa3 || op == 0xa4) {
+            /* lookupswitch: print each case with its target */
+            int w = op == 0xa3 ? 2 : 4, n = m->code[pc + 1] | m->code[pc + 2] << 8;
+            for (int i = 0; i < n; i++) {
+                const uint8_t *e = m->code + pc + 3 + i * (w + 2);
+                int32_t key = w == 2 ? (int16_t)(e[0] | e[1] << 8) : (int32_t)(e[0] | e[1] << 8 | e[2] << 16 | (uint32_t)e[3] << 24);
+                printf(" %d->%u", key, pc + 3 + i * (w + 2) + w + (uint32_t)(int16_t)(e[w] | e[w + 1] << 8));
+            }
+            const uint8_t *d = m->code + pc + 3 + n * (w + 2);
+            printf(" default->%u", pc + 3 + n * (w + 2) + (uint32_t)(int16_t)(d[0] | d[1] << 8));
+        } else
         for (int i = 1; i < z && i < 8; i++) printf(" %02x", m->code[pc + i]);
         for (int i = 1; i < z && i < 6; i++) {
             const BBFixup *f = cod_fixup_at(m, (uint16_t)(pc + i));
