@@ -46,6 +46,7 @@ int main(int argc, char **argv) {
                 if (end) *end = 0;
                 if (act && !strncmp(act + 1, "tap:", 4)) { sscanf(act + 5, "%d:%d", &ux, &uy); bbh_touch(BBH_TOUCH_DOWN, ux, uy); up = t + 0.12; fprintf(stderr, "tap %d,%d\n", ux, uy); }
                 else if (act && !strcmp(act + 1, "shot")) shot(argv[6], nshot++);
+                else if (act && !strncmp(act + 1, "tilt:", 5)) { int x = 0, y = 0, z = 0; sscanf(act + 6, "%d:%d:%d", &x, &y, &z); bbh_tilt(x, y, z); fprintf(stderr, "tilt %d,%d,%d\n", x, y, z); }
                 next = end ? end + 1 : NULL;
             }
         }

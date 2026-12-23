@@ -1,5 +1,6 @@
 /* PocketPager - BlackBerry OS family: natives for RIM's VM services
  * (processes, threads, code modules, device services). */
+#include "bbgfx.h"
 #include "natives.h"
 #include <dirent.h>
 
@@ -405,9 +406,10 @@ NAT(is_isDeviceCapable) {
     if (!known && nseen < 64) { seen[nseen++] = a[0]; if (vm->trace & 4) vm_log(vm, "isDeviceCapable(%d)", (int)a[0]); }
     /* ids from their callers: 1 USB port, 4 removable battery, 9 buzzer,
      * 11 multicolour LED, 18 trackball, 23 LED. Radios (GPS 6, Bluetooth 8),
-     * camera 21, touch 26/30, accelerometer 27 and optical trackball 31 stay
-     * off: we don't emulate them. */
+     * camera 21, touch 26/30 and optical trackball 31 stay off: we don't
+     * emulate them. The accelerometer (27) is there on the touch handheld. */
     switch ((int)a[0]) {
+    case 27: ret[0] = g_bbDev.touch ? 1 : 0; break;
     case 1: case 4: case 9: case 11: case 18: case 23: ret[0] = 1; break;
     default: ret[0] = 0;
     }

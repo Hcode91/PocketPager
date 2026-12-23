@@ -44,6 +44,9 @@ object BbNative {
     @JvmStatic external fun key(ch: Int, action: Int, status: Int)
     @JvmStatic external fun trackball(dx: Int, dy: Int)
     @JvmStatic external fun click(down: Boolean)
+    /** Accelerometer reading in RIM's units (1000 is 1 g): lying face up is
+     *  (0, 0, -1000), left edge down is +x, top edge up is -y. Safe from any thread. */
+    @JvmStatic external fun tilt(x: Int, y: Int, z: Int)
     /** Touchscreen: action 0 down, 1 move, 2 up; x/y in screen pixels. */
     @JvmStatic external fun touch(action: Int, x: Int, y: Int)
 

@@ -3,6 +3,10 @@
 #include <stddef.h>
 #include <stdint.h>
 
+/* The accelerometer reading, in RIM's units: 1000 is 1 g, and at rest it is
+ * gravity (lying face up is 0, 0, -1000; left edge down is positive x, top
+ * edge up is negative y). */
+void bbh_tilt(int x, int y, int z);
 /* Which handheld to be, chosen before bbh_start: 0 the Bold 9000 (OS 5,
  * 480x320), 1 the Bold 9900 (OS 7.1, 640x480, touchscreen). */
 void bbh_set_device(int id);

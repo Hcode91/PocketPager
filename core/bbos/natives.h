@@ -44,6 +44,7 @@ static inline unsigned nat_char(const Obj *s, uint32_t i) { return s->et == BT_C
 void nat_post_message(BBVM *vm, int device, int event, int sub, int d0, int d1, ref_t o0, ref_t o1);
 /* set once the screen has been touched: from then on the device has a touchscreen */
 extern int g_bbTouchUsed;
+extern int g_bbAccel[3];   /* accelerometer reading, 1000 = 1 g */
 int nat_messages_pending(void);
 
 extern const NatEnt kNativesLang[];

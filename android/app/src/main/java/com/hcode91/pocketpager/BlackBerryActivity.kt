@@ -7,12 +7,17 @@ import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.Process
 import android.view.Gravity
+import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
@@ -583,14 +588,54 @@ class BlackBerryActivity : Activity() {
         if (running) showLibrary() else super.onBackPressed()
     }
 
+    // ---- tilt: the Bold 9900's accelerometer is the phone's, so racing games steer by leaning it
+
+    /** Phone's reading (m/s², x right, y up, z out of the screen) and a gamepad's left stick. */
+    private var gx = 0f
+    private var gy = 6.9f
+    private var gz = 6.9f
+    private var stick = 0f
+
+    private fun sendTilt() {
+        if (machine == null || !dev.laterOs) return
+        val k = 1000f / SensorManager.GRAVITY_EARTH
+        // RIM's axes: x as the phone's, y and z the other way round. A stick held over
+        // stands in for leaning: right on the stick is the right edge down.
+        val x = if (Math.abs(stick) > 0.12f) -stick * 600f else gx * k
+        BbNative.tilt(x.toInt().coerceIn(-2000, 2000), (-gy * k).toInt().coerceIn(-2000, 2000),
+            (-gz * k).toInt().coerceIn(-2000, 2000))
+    }
+
+    private val tiltListener = object : SensorEventListener {
+        override fun onSensorChanged(e: SensorEvent) {
+            gx = e.values[0]; gy = e.values[1]; gz = e.values[2]
+            sendTilt()
+        }
+        override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+    }
+
+    override fun dispatchGenericMotionEvent(e: MotionEvent): Boolean {
+        if (::dev.isInitialized && dev.laterOs && running && e.action == MotionEvent.ACTION_MOVE &&
+            e.source and InputDevice.SOURCE_JOYSTICK == InputDevice.SOURCE_JOYSTICK) {
+            stick = e.getAxisValue(MotionEvent.AXIS_X)
+            sendTilt()
+            // not consumed: the D-pad arrives this way too and still becomes key presses
+        }
+        return super.dispatchGenericMotionEvent(e)
+    }
+
     override fun onPause() {
         super.onPause()
+        (getSystemService(SENSOR_SERVICE) as? SensorManager)?.unregisterListener(tiltListener)
         machine?.pause()
     }
 
     override fun onResume() {
         super.onResume()
         machine?.resume()
+        if (::dev.isInitialized && dev.laterOs) (getSystemService(SENSOR_SERVICE) as? SensorManager)?.let { sm ->
+            sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)?.let { sm.registerListener(tiltListener, it, SensorManager.SENSOR_DELAY_GAME) }
+        }
     }
 
     override fun onDestroy() {

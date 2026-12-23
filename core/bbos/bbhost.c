@@ -34,12 +34,16 @@ int bbh_uptime(void) { return g_vm ? (int)(now_ms(NULL) - g_epoch) : 0; }
 
 static void host_log(void *ctx, const char *msg) { (void)ctx; fprintf(stderr, "%s\n", msg); }
 
+void bbh_tilt(int x, int y, int z) { g_bbAccel[0] = x; g_bbAccel[1] = y; g_bbAccel[2] = z; }
 void bbh_set_device(int id) { if (!g_vm) bb_set_device(id); }
 
 int bbh_start(const char *dir, char *err, size_t errn) {
     if (g_vm) return 0;
     BBVM *vm = vm_new();
     g_vm = vm;
+    /* tracing, for tools/bbhtest (the same switches as tools/bbrun) */
+    vm->traceFilter = getenv("BBTRACE");
+    if (getenv("BBTRACEAFTER")) vm->traceAfter = strtoull(getenv("BBTRACEAFTER"), NULL, 10);
     vm->host.nowMs = now_ms;
     vm->host.log = host_log;
     vm_add_dir(vm, dir);

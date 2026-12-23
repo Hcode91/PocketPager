@@ -83,7 +83,8 @@ touchscreen, and OpenGL ES 1.1 drawn in software, for games built for OS 6
 and 7. Import RIM's OS 7.1 installer for the 9900 (about 270 MB) the same
 way. It is early: Need for Speed Shift's OS 7 build reaches its 3D menu and
 a race in testing on a PC; there is no sound yet, and speed on a phone is
-untested. A game started by name opens on whichever handheld has it.
+untested. The 9900's accelerometer is the phone's: lean the phone left and
+right to steer (a gamepad's left stick does the same). A game started by name opens on whichever handheld has it.
 
 Pager models: each of the 850, 857, 950 and 957 keeps its own saved device. **Model** switches
 between the ones set up, and a launch request with `game_id` set to `850`, `857`, `950` or `957`

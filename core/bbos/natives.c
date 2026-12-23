@@ -514,6 +514,26 @@ NAT(su_compare) {
     return NAT_OK;
 }
 /* TouchEventInternal.getUnpackedX/Y(point) (OS 6/7): a touch point is packed y << 12 | x */
+/* The accelerometer: what the host last reported, in RIM's units (1000 is
+ * 1 g). At rest the reading is gravity: lying face up is (0, 0, -1000), and
+ * the start value is a handheld held in the hands, tipped back. */
+int g_bbAccel[3] = { 0, -700, -700 };
+static int accel_fill16(BBVM *vm, Thread *t, ref_t r) {
+    Obj *o = need(vm, t, r); if (!o) return -1;
+    for (uint32_t i = 0; i < 3 && i < o->len; i++) ((int16_t *)o->d)[i] = (int16_t)g_bbAccel[i];
+    return 0;
+}
+/* Channel.getLastAccelerationData(short[3]): the OS would copy the newest of
+ * the samples its driver posts; we have the reading itself. */
+NAT(hook_accel_last) { UNUSED; if (accel_fill16(vm, t, a[1]) < 0) return NAT_THROWN; return NAT_OK; }
+NAT(acc_getRawData) {
+    UNUSED;
+    Obj *o = need(vm, t, a[0]); if (!o) return NAT_THROWN;
+    for (uint32_t i = 0; i < 3 && i < o->len; i++) ((int32_t *)o->d)[i] = g_bbAccel[i];
+    ret[0] = 1; return NAT_OK;
+}
+NAT(acc_ok) { UNUSED; ret[0] = 1; return NAT_OK; }
+
 NAT(te_unpackX) { UNUSED; ret[0] = a[0] & 0xfff; return NAT_OK; }
 NAT(te_unpackY) { UNUSED; ret[0] = (a[0] >> 12) & 0xfff; return NAT_OK; }
 NAT(su_isASCII) {
@@ -675,6 +695,12 @@ const NatEnt kNativesLang[] = {
     { "net.rim.device.api.util.StringUtilities.indexOf", su_indexOf },
     { "net.rim.device.api.util.StringUtilities.compareToIgnoreCase", su_compareToIgnoreCase },
     { "net.rim.device.api.ui.TouchEventInternal.getUnpackedX", te_unpackX },
+    { "net.rim.device.internal.system.AccelerometerAccess.register", acc_ok },
+    { "net.rim.device.internal.system.AccelerometerAccess.deregister", acc_ok },
+    { "net.rim.device.internal.system.AccelerometerAccess.getRawData", acc_getRawData },
+    { "net.rim.device.internal.system.AccelerometerAccess.getOrientationConfig0", acc_ok },
+    { "net.rim.device.internal.system.AccelerometerAccess.setOrientationConfig0", acc_ok },
+    { "net.rim.device.internal.system.AccelerometerAccess.setPlasticsOrientation", acc_ok },
     { "net.rim.device.api.ui.TouchEventInternal.getUnpackedY", te_unpackY },
     { "net.rim.device.api.util.StringUtilities.compare(Ljava.lang.String;IILjava.lang.String;IIIIII)", su_compare },
     { "net.rim.device.api.util.StringUtilities.comparePercentEncodedString(Ljava.lang.String;IILjava.lang.String;IIIIII)", su_compare },
@@ -865,6 +891,7 @@ static const NatEnt kHooks[] = {
     { "net.rim.blackberry.api.homescreen.HomeScreen.setName", hook_nop },
     { "net.rim.device.api.system.CodeModuleGroupManager.loadAll", hook_groups_own },
     { "net.rim.device.api.ui.Touchscreen.isSupported", hook_touch_supported },
+    { "net.rim.device.api.system.AccelerometerSensor$Channel.getLastAccelerationData", hook_accel_last },
     { "net.rim.device.api.system.capability.DeviceCapability.isTouchscreenSupported", hook_touch_supported },
     { "net.rim.device.internal.lcdui.Lcdui.setSuppressKeyEvents", hook_set_suppress },
     { "net.rim.device.internal.lcdui.Lcdui.getSuppressKeyEvents", hook_get_suppress },
